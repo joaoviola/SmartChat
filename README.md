@@ -11,6 +11,66 @@ It's open source and runs on your own Cloudflare account through Instagram's off
 
 ![FewChat's Home page: messages, reach, reply rate and top automations](assets/screenshots/home.png)
 
+---
+
+## Deploy na Cloudflare
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/joaoviola/SmartChat)
+
+O botão cria o Worker, o banco D1 e a fila na sua conta, e abre o formulário da
+própria Cloudflare para você colar as chaves. **As chaves são digitadas no painel
+da Cloudflare, nunca aqui e nunca no chat de um agente** — elas viram secrets
+criptografados do Worker, que ninguém consegue ler de volta.
+
+> [!IMPORTANT]
+> O botão sozinho **não termina a instalação**. Este projeto monta `wrangler.jsonc`
+> e `src/brand.ts` a partir de `templates/` com as suas respostas, e esses dois
+> arquivos não estão no repositório de propósito (é onde ficam o seu @ do Instagram,
+> o id do seu banco e o seu endereço). Depois do botão você ainda roda `npm run setup`
+> uma vez, que preenche isso, aplica as migrações e registra o webhook na Meta.
+>
+> Se quiser um caminho só, use o do agente abaixo: ele faz tudo em uma passada.
+
+### Deploy automático com um agente
+
+Funciona com Claude Code, Cursor, Codex ou qualquer agente que rode comandos no
+seu computador. Clone, abra a pasta com o agente e mande exatamente isto:
+
+```
+Leia SETUP.md e instale este projeto na minha conta da Cloudflare.
+Meu Instagram é @SEU_HANDLE, meu negócio é NOME, meu email é EMAIL.
+Não me peça segredos no chat: quando precisar do App secret da Meta,
+me diga em que linha do .env eu devo colar.
+```
+
+O agente lê [`SETUP.md`](SETUP.md), que é o runbook escrito para ele, e conduz:
+cria a conta e os recursos na Cloudflare, sobe o Worker, te guia nos cliques do
+app da Meta e confere tudo no final com `npm run check`.
+
+**Regras que o agente deve seguir** (já estão no SETUP.md):
+
+- Segredos nunca passam pelo chat. Você cola no `.env`, o agente roda `npm run setup`,
+  e o setup grava como secret criptografado no Worker.
+- O agente nunca lê `.env` nem `MY-SETUP.md` em voz alta — o segundo tem a sua senha
+  do console.
+- Nada de comandos `wrangler` na mão: `npm run setup` é idempotente e continua de
+  onde parou se algo falhar.
+
+### Sem agente e sem botão
+
+```bash
+git clone https://github.com/joaoviola/SmartChat.git
+cd SmartChat
+npm install
+npm run setup -- --handle=SEU_HANDLE --business="NOME" --email=EMAIL
+```
+
+Ele abre o navegador na Cloudflare, cria tudo e escreve um `MY-SETUP.md` com os
+seus endereços já preenchidos para os passos da Meta.
+
+---
+
+
 <sub>Screenshots show made-up sample data. You can open the same console on your own computer with `npm run preview`.</sub>
 
 ## What it does
