@@ -221,7 +221,8 @@ export function decideMatch(cands: Candidate[]): Match {
 // button taps) and we pitched or sent the link after they started talking; asked = we only handed over the link they
 // asked for; self = nobody pitched them (the freebie, a video, or a chat that never got to the pitch).
 export type JoinPath = "set" | "asked" | "self";
-export const TAP = /^\[|send (me )?the link|^send it|get (the|it) |^tap in|^link\b|yes,? send it over|^notify me|^get updates/i;
+export const TAP =
+  /^\[|send (me )?the link|^send it|get (the|it) |^tap in|^link\b|yes,? send it over|^notify me|^get updates|manda (o|a)? ?link|^manda( ai| aí)?$|quero o link|^quero$|^quero sim|me manda|^link\b|pode mandar|^bora\b|^eu quero/i;
 const PITCH = new RegExp(`open to joining|want the link|here'?s the link|${LINK_RE.source}`, "i");
 const TEMPLATE = /^(\[|yoooo did you get a chance|ayyo did the|here's the free|here's the full|glad you tapped|yo+!? it's setterbot|\?$|yo$|https?:\/\/\S+$)/i;
 export async function joinPath(d1: D1Database, subscriberId: string, joinedAt: number): Promise<JoinPath> {

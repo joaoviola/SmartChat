@@ -30,7 +30,7 @@ export interface Trigger {
   deleted_at: number | null; // in Trash
 }
 
-// "Next Post or Reel": a comment trigger published with this as its post waits for the first post or
+// "Próximo Post ou Reel": a comment trigger published with this as its post waits for the first post or
 // reel that goes up after that, locks onto it, and from then on works like any post trigger. One waits at a time.
 export const NEXT_POST = "next";
 
@@ -232,9 +232,9 @@ const offer = (t: { keyword: string; public_reply: string | null }) =>
 // may still be looking), 8 a minute. Their queued retry stays; if the DM automation got it to them first, the retry
 // finds the flow already ran and marks itself repeat.
 const FALLBACK_REPLIES = [
-  "insta's limiting my auto DMs since so many people commented 😅 DM me {kw} and i'll send it right over",
-  "this normally hits your DMs automatically but insta's capping me rn from all the comments. DM me {kw} and it's yours",
-  "insta only lets me start so many new chats at once. if you DM me {kw} first it goes straight through",
+  "o insta tá limitando minhas DMs automáticas porque muita gente comentou 😅 me manda {kw} na DM que eu envio na hora",
+  "normalmente isso cai na sua DM automático, mas o insta tá me limitando agora por causa dos comentários. me manda {kw} na DM que é seu",
+  "o insta só deixa eu abrir um tanto de conversa nova por vez. se você me manda {kw} na DM primeiro, vai direto",
 ];
 export async function tellRefused(db: D1Database, token: string | null, now: number): Promise<number> {
   if (!token) return 0;
@@ -292,10 +292,10 @@ export async function addDmTrigger(db: D1Database, id: number, kw: string, now: 
 // an apology: one a minute at a random second, newest first, wordings rotated, since Meta's spam rules look at volume
 // and at repeated text. Any reply error other than a deleted comment stops the backlog for a day and alerts the phone.
 const BACKLOG_REPLIES = [
-  "sorry for the wait! so many people commented that insta stopped letting me DM everyone. DM me {kw} and i'll send it over",
-  "my bad this took a minute, insta capped my DMs from all the comments. just DM me {kw} and it's yours",
-  "insta wouldn't let me DM everyone at once 😅 DM me {kw} and i'll send it straight to you",
-  "didn't forget you! too many comments came in at once, DM me {kw} and i'll send it",
+  "desculpa a demora! tanta gente comentou que o insta parou de deixar eu mandar DM pra todos. me manda {kw} na DM que eu envio",
+  "foi mal, demorou um pouco: o insta limitou minhas DMs por causa dos comentários. só me manda {kw} na DM que é seu",
+  "o insta não deixou eu mandar DM pra todo mundo de uma vez 😅 me manda {kw} na DM que eu envio direto pra você",
+  "não esqueci de você! vieram comentários demais de uma vez, me manda {kw} na DM que eu envio",
 ];
 const GONE = /does not exist|cannot be loaded|deleted/i;
 export async function tellBacklog(env: Env, token: string | null, now: number, rand = Math.random): Promise<boolean> {

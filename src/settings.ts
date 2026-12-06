@@ -1,6 +1,8 @@
 // Settings the owner changes from /admin/settings, stored in the D1 `settings` table. Each falls back to the
 // wrangler var of the same meaning, so an empty table behaves exactly like before the page existed.
 
+import { DISCLOSE } from "./autonomy";
+import { DEFAULT_BRAND, LOGO } from "./theme";
 import type { Env } from "./setter";
 
 export interface Config {
@@ -11,6 +13,9 @@ export interface Config {
   track_links: boolean; // {{SKOOL_LINK}} goes out as /l/<code> and clicks are logged
   pause_on_manual_reply: boolean; // read by the agent's auto-pause: a hand-sent DM pauses the AI on that thread
   auto_resume_hours: number; // ...and resumes it after this many hours (0 = stay paused)
+  disclose_ai: boolean; // a primeira resposta automática de cada conversa avisa que é IA (DISCLOSE = default)
+  brand_name: string; // white label: o nome no título, na sidebar e na tela de login
+  brand_logo: string; // white label: um emoji, ou a URL https de uma imagem
 }
 
 export const KEYS = [
@@ -21,6 +26,9 @@ export const KEYS = [
   "track_links",
   "pause_on_manual_reply",
   "auto_resume_hours",
+  "disclose_ai",
+  "brand_name",
+  "brand_logo",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -39,6 +47,9 @@ export async function getConfig(env: Env): Promise<Config> {
     track_links: s.track_links === "true", // off until the owner turns it on
     pause_on_manual_reply: (s.pause_on_manual_reply ?? "true") === "true",
     auto_resume_hours: num(s.auto_resume_hours, 12),
+    disclose_ai: (s.disclose_ai ?? String(DISCLOSE)) === "true",
+    brand_name: s.brand_name?.trim() || DEFAULT_BRAND,
+    brand_logo: s.brand_logo?.trim() || LOGO,
   };
 }
 
@@ -61,4 +72,10 @@ export async function withSettings(env: Env): Promise<Env> {
     REPLY_DELAY_MAX_S: String(c.reply_delay_max_s),
     SKOOL_LINK: c.skool_link,
   };
+}
+
+// A marca para quem desenha uma página fora do shell (a tela de login, o manifesto do app).
+export async function brandOf(env: Env): Promise<{ name: string; logo: string }> {
+  const c = await getConfig(env);
+  return { name: c.brand_name, logo: c.brand_logo };
 }

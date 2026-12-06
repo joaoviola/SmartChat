@@ -17,8 +17,8 @@ import { authorizeUrl, exchangeCode, exchangeUnified, graph, graphUnheld, fetchP
 import { applyUpdate, mediaRoute, saveParts, saveReplyTo } from "./attachments";
 import { legalPage } from "./pages";
 import { saveProfile } from "./profiles";
-import { withSettings } from "./settings";
-import { FAVICON, FAVICON_SVG } from "./theme";
+import { brandOf, withSettings } from "./settings";
+import { FAVICON, FAVICON_SVG, isImageLogo, logoMime, svgFor } from "./theme";
 import { syncJoins } from "./joins";
 import { syncRoster } from "./roster";
 import { refreshMoves } from "./moves";
@@ -147,10 +147,10 @@ const inUseSecret = (env: Env, token: string | null) => (unifiedToken(token) ? u
 async function pickUnified(env: Env, redirectUri: string, code: string): Promise<{ token: string; userId: string; me: { user_id: string; username?: string } } | string> {
   const app = unifiedApp(env);
   const { token, accounts } = await exchangeUnified(app.id, app.secret, redirectUri, code);
-  if (!accounts.length) return "Meta didn't share an Instagram account with FewChat. Log in again and tick your account when Meta asks. If it never asks, the login configuration is missing business_management (MY-SETUP.md).";
+  if (!accounts.length) return "A Meta não compartilhou nenhuma conta do Instagram com o FewChat. Entre de novo e marque sua conta quando a Meta pedir. Se ela nunca pedir, falta business_management na configuração de login (MY-SETUP.md).";
   const owner = await getSetting(env.DB, "ig_account_id");
   const acct = accounts.find((a) => (owner ? a.id === owner : (a.username ?? "").toLowerCase() === IG_HANDLE.toLowerCase()));
-  if (!acct) return owner ? "That Instagram account isn't the one this setter runs." : `This FewChat is set up for @${IG_HANDLE}. Log in again and pick that account.`;
+  if (!acct) return owner ? "Essa conta do Instagram não é a que este closer opera." : `Este FewChat está configurado para @${IG_HANDLE}. Entre de novo e escolha essa conta.`;
   useAccount(acct.id);
   return { token, userId: acct.id, me: { user_id: acct.id, username: acct.username } };
 }
@@ -171,7 +171,7 @@ async function handleAuth(req: Request, env: Env, pathname: string): Promise<Res
     // since the callback only lets the account this setter runs through.
     if (pathname === "/auth/start" && !(await role(req, env))) return Response.redirect(`${url.origin}/login`, 302);
     // A phone would bounce into Instagram's app at the consent screen: send it to the password form instead.
-    if (pathname === "/auth/login" && isPhone(req)) return Response.redirect(`${url.origin}/login`, 302);
+    if (pathname === "/auth/login" && isPhone(req) && !env.META_LOGIN_CONFIG_ID) return Response.redirect(`${url.origin}/login`, 302);
     // Which login. Signing in to the console keeps the one in use, so it never moves the account by itself;
     // /auth/start is the deliberate move: Unified login once it's configured, and ?login=instagram to go back.
     let unified = Boolean(env.META_LOGIN_CONFIG_ID);
@@ -192,25 +192,25 @@ async function handleAuth(req: Request, env: Env, pathname: string): Promise<Res
   const code = url.searchParams.get("code");
   const expected = (req.headers.get("Cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${STATE_COOKIE}=([^;]+)`))?.[1];
   if (!code || !state || state !== expected) {
-    const why = url.searchParams.get("error_description") ?? "That sign-in expired or was opened in another browser. Try again here.";
-    return withCleared(loginPage(why, req));
+    const why = url.searchParams.get("error_description") ?? "Esse login expirou ou foi aberto em outro navegador. Tente de novo aqui.";
+    return withCleared(loginPage(why, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
   }
   const login = state.startsWith("login:");
   const kind = state.replace(/^login:/, "").slice(0, 2); // "u:" / "i:"; a sign-in started before these existed: the config decides
   const viaUnified = kind === "u:" || (kind !== "i:" && Boolean(env.META_LOGIN_CONFIG_ID));
   try {
     const unified = viaUnified ? await pickUnified(env, redirectUri, code.replace(/#_$/, "")) : null;
-    if (typeof unified === "string") return withCleared(loginPage(unified, req));
+    if (typeof unified === "string") return withCleared(loginPage(unified, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
     const { token, userId } = unified ?? (await exchangeCode(env.META_IG_APP_ID, env.META_APP_SECRET, redirectUri, code.replace(/#_$/, "")));
     if (login) {
       // Compare Instagram account ids from /me: OAuth's user_id is app-scoped and arrives as a lossy JSON number.
       const owner = await ownerId(env).catch(() => null);
       const me = unified?.me ?? (await graphUnheld<{ user_id: string; username?: string }>(`/me?fields=user_id,username`, { headers: { Authorization: `Bearer ${token}` } }));
       const who = me.user_id;
-      if (owner && who !== owner) return withCleared(loginPage("That Instagram account isn't the one this setter runs.", req));
+      if (owner && who !== owner) return withCleared(loginPage("Essa conta do Instagram não é a que este closer opera.", req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
       // The very first sign-in on a fresh install claims it, so only the account it was set up for (brand.ts) may.
       if (!owner && (me.username ?? "").toLowerCase() !== IG_HANDLE.toLowerCase()) {
-        return withCleared(loginPage(`This FewChat is set up for @${IG_HANDLE}. Log in with that Instagram account.`, req));
+        return withCleared(loginPage(`Este FewChat está configurado para @${IG_HANDLE}. Entre com essa conta do Instagram.`, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
       }
       await setSetting(env.DB, "ig_token", token); // a fresh 60-day token is a free bonus of logging in
       await setSetting(env.DB, "ig_token_at", String(Date.now()));
@@ -244,7 +244,7 @@ async function handleAuth(req: Request, env: Env, pathname: string): Promise<Res
     // sync and put every message on the app's own small budget. Refuse it, nothing changes.
     const linked = unified ? await findPage(token, unified.userId) : null;
     if (moving && unified && !linked) {
-      return withCleared(loginPage("Nothing moved: Meta didn't share the Facebook Page your Instagram is linked to, and without it your DMs wouldn't arrive. Open /auth/start again and pick that Page too.", req));
+      return withCleared(loginPage("Nada mudou: a Meta não compartilhou a página do Facebook ligada ao seu Instagram, e sem ela suas DMs não chegariam. Abra /auth/start de novo e escolha essa página também.", req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
     }
     if (unified) useAccount(unified.userId);
     await subscribe(token);
@@ -261,7 +261,7 @@ async function handleAuth(req: Request, env: Env, pathname: string): Promise<Res
     }
   } catch (e) {
     console.error("instagram login/connect failed:", e);
-    return withCleared(loginPage(`Instagram didn't finish the sign-in (${String(e).slice(0, 120)}). Try again.`, req));
+    return withCleared(loginPage(`Instagram didn't finish the sign-in (${String(e).slice(0, 120)}). Try again.`, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
   }
   return Response.redirect(`${url.origin}/admin`, 303);
 }
@@ -294,7 +294,7 @@ async function guarded(req: Request, env: Env, ctx: ExecutionContext): Promise<R
     if (req.method === "GET" && pathname.startsWith("/admin")) {
       return new Response(
         `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3">
-<title>One sec</title>${FAVICON}<body style="margin:0;display:grid;place-items:center;height:100vh;background:#000;color:#a8a8a8;font:15px -apple-system,system-ui,sans-serif">Busy for a second, reloading…</body>`,
+<title>Um segundo</title>${FAVICON}<body style="margin:0;display:grid;place-items:center;height:100vh;background:#000;color:#a8a8a8;font:15px -apple-system,system-ui,sans-serif">Ocupado por um instante, recarregando…</body>`,
         { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "3" } },
       );
     }
@@ -313,14 +313,28 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === "/login" && req.method === "POST") {
       // The password form: same 90-day cookie as Instagram login, so a phone signs in once.
       const pw = String((await req.formData().catch(() => null))?.get("password") ?? "");
-      if (!env.ADMIN_PASSWORD || pw !== env.ADMIN_PASSWORD) return loginPage("Wrong password.", req);
+      if (!env.ADMIN_PASSWORD || pw !== env.ADMIN_PASSWORD) return loginPage("Senha incorreta.", req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env));
       return new Response(null, { status: 303, headers: { Location: `${new URL(req.url).origin}/admin/dashboard`, "Set-Cookie": await sessionCookie(env, Date.now()) } });
     }
-    if (pathname === "/login") return (await role(req, env)) === "admin" ? Response.redirect(`${new URL(req.url).origin}/admin/dashboard`, 302) : loginPage(null, req);
+    if (pathname === "/login") return (await role(req, env)) === "admin" ? Response.redirect(`${new URL(req.url).origin}/admin/dashboard`, 302) : loginPage(null, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env));
     if (pathname === "/logout") return new Response(null, { status: 303, headers: { Location: "/login", "Set-Cookie": clearCookie } });
     if ((pathname === "/deauthorize" || pathname === "/data-deletion") && req.method === "POST") return handleRevoke(req, env, pathname);
     const click = pathname.match(/^\/f\/(\d+)(?:\/([A-Za-z0-9_-]+))?$/);
     if (click) return flowClick(env, Number(click[1]), click[2] ?? null, Date.now());
+    // PWA: instalar o console como app. O manifesto e o ícone seguem a marca das Configurações.
+    if (pathname === "/manifest.webmanifest") {
+      const b = await brandOf(env);
+      const icon = isImageLogo(b.logo) ? { src: b.logo, sizes: "512x512", type: logoMime(b.logo), purpose: "any" } : { src: `data:image/svg+xml,${encodeURIComponent(svgFor(b.logo))}`, sizes: "any", type: "image/svg+xml", purpose: "any" };
+      return Response.json(
+        { name: b.name, short_name: b.name.slice(0, 12), start_url: "/admin/dashboard", scope: "/", display: "standalone", orientation: "portrait", background_color: "#ffffff", theme_color: "#ffffff", icons: [icon] },
+        { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" } },
+      );
+    }
+    // O service worker existe para o navegador considerar o site instalável; ele não guarda nada em cache, porque
+    // o console é todo dinâmico e uma página velha em cache mostraria conversas desatualizadas.
+    if (pathname === "/sw.js") {
+      return new Response('self.addEventListener("fetch", function () {});', { headers: { "Content-Type": "text/javascript", "Cache-Control": "no-cache" } });
+    }
     if (pathname === "/favicon.ico") return new Response(FAVICON_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
     if (pathname === "/privacy" || pathname === "/terms" || pathname === "/data-deletion") return legalPage(pathname);
 

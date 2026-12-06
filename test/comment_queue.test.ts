@@ -122,7 +122,7 @@ describe("private reply queue", () => {
     await handleComment(env.DB, "tok", env.SKOOL_LINK, comment("c2"), T);
     expect((await status(env, "c2")).status).toBe("failed");
 
-    // Too many new conversations at once: Instagram says the thread doesn't exist. It waits an hour, then sends.
+    // Too many new conversas at once: Instagram says the thread doesn't exist. It waits an hour, then sends.
     failNext = "The thread owner has archived or deleted this conversation, or the thread does not exist.";
     await handleComment(env.DB, "tok", env.SKOOL_LINK, comment("c4"), T);
     expect(await status(env, "c4")).toEqual({ status: "queued", attempts: 1 });
@@ -142,7 +142,7 @@ describe("private reply queue", () => {
   });
 });
 
-describe("refused as too many new conversations", () => {
+describe("refused as too many new conversas", () => {
   const REFUSED = "The thread owner has archived or deleted this conversation, or the thread does not exist.";
   const publicReplies = () => calls.filter((c) => c.url.includes("/replies?")).map((c) => new URL(c.url).searchParams.get("message"));
 
@@ -157,7 +157,7 @@ describe("refused as too many new conversations", () => {
     await handleComment(env.DB, "tok", env.SKOOL_LINK, comment("c2"), T + 2 * MIN);
     expect(await tellRefused(env.DB, "tok", T + 3 * MIN)).toBe(2);
     expect(publicReplies()).toHaveLength(2);
-    expect(publicReplies()[0]).toMatch(/DM me AGENT/);
+    expect(publicReplies()[0]).toMatch(/me manda AGENT na DM/);
     expect(await tellRefused(env.DB, "tok", T + 4 * MIN)).toBe(0); // once per comment
 
     // When the retry gets through later, the normal reply goes out too.
@@ -185,7 +185,7 @@ describe("refused as too many new conversations", () => {
   });
 });
 
-describe("a DM keyword trigger added while Instagram refuses the comment DMs", () => {
+describe("a Palavra-chave em DM trigger added while Instagram refuses the comment DMs", () => {
   const REFUSED = "The thread owner has archived or deleted this conversation, or the thread does not exist.";
   const more = async (env: Env, id = 1) => JSON.parse((await env.DB.prepare(`SELECT more FROM triggers WHERE id = ?1`).bind(id).first<{ more: string | null }>())?.more ?? "[]");
 
@@ -214,7 +214,7 @@ describe("a DM keyword trigger added while Instagram refuses the comment DMs", (
     expect(await more(env)).toHaveLength(1); // once
   });
 
-  it("not when another live automation already answers that DM keyword", async () => {
+  it("not when another live automation already answers that Palavra-chave em DM", async () => {
     const env = await setup();
     await env.DB.prepare(`UPDATE triggers SET public_reply = 'sent'`).run();
     await env.DB.prepare(`INSERT INTO triggers (source, keyword, dm, enabled, created_at) VALUES ('dm', 'free, agent', '', 1, 1)`).run();
@@ -245,7 +245,7 @@ describe("backlog of refused comments", () => {
     expect(await tellBacklog(e, "tok", T + 11 * MIN)).toBe(true);
     const replied = calls.filter((c) => c.url.includes("/replies?")).map((c) => c.url.split("/").at(-2)?.split("?")[0]);
     expect(replied).toEqual(["new", "mid"]);
-    expect(publicReplies()[0]).toMatch(/DM me AGENT/);
+    expect(publicReplies()[0]).toMatch(/me manda AGENT na DM/);
     expect(publicReplies()[0]).not.toEqual(publicReplies()[1]);
 
     // Instagram refuses a public reply: nothing more for 24 hours.

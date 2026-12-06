@@ -11,10 +11,17 @@ const HOUR = 60 * 60 * 1000;
 // The owner dropped the extra random wait 2026-10-29.
 export const AUTOPILOT_MAX_DELAY_MS = 0;
 
-// California's bot law covers sales bots: the first autopilot reply in a thread can say so, once. Off: the owner
-// turned it off 2026-10-28 ("we can sort this out later"); flip DISCLOSE to bring the line back.
+// Leis de bots (Califórnia) e o dever de transparência com o consumidor: a primeira resposta automática de cada
+// conversa avisa, uma única vez (`disclosed_at` no lead garante o "uma vez"). O default segue desligado como no
+// upstream; o dono liga pelo setting `disclose_ai`, do mesmo jeito que `autopilot` e `track_links`.
 export const DISCLOSE = false;
-export const DISCLOSURE = "(heads up, i use an AI assistant to help me reply fast)";
+export const DISCLOSURE = "(aviso: uso um assistente de IA pra responder rápido)";
+
+// Setting `disclose_ai` (D1), com o constante acima como default.
+export async function discloseOn(d1: D1Database): Promise<boolean> {
+  const v = await db.getSetting(d1, "disclose_ai");
+  return v === null || v === "" ? DISCLOSE : v === "true";
+}
 
 // Nudge 1 goes 3h after our last message, nudge 2 6h after that. None is drafted later than 20h after the lead's
 // last message, which leaves room to approve it before the 24h window shuts.

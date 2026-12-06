@@ -35,7 +35,7 @@ describe("learning from the owner's answers to handoffs", () => {
     const [, known, convo] = extract.mock.calls[0] as unknown as [string, string, string];
     expect(known).toContain("# Live community facts");
     expect(convo).toBe(
-      ["SETTER: hit me up whenever ur ready", "THEM: is there a refund policy", "(the setter handed this to the owner: asked about refunds)", "OWNER: no refunds but u can cancel anytime in 1 click"].join("\n"),
+      ["CLOSER: hit me up whenever ur ready", "ELA: is there a refund policy", "(o closer repassou isso para o dono: asked about refunds)", "DONO: no refunds but u can cancel anytime in 1 click"].join("\n"),
     );
     await learnFromHandoffs(env, T0 + 20 * MIN, extract);
     expect(extract).toHaveBeenCalledTimes(1);
@@ -75,8 +75,8 @@ describe("learning from the owner's answers to handoffs", () => {
     expect(extract).not.toHaveBeenCalled();
     await msg(4, "bot", "no refunds but u can cancel anytime", T0 + 31 * MIN);
     await learnFromHandoffs(env, T0 + 45 * MIN, extract);
-    expect((extract.mock.calls[0] as unknown as string[])[2]).toContain("OWNER: no refunds but u can cancel anytime");
-    expect((extract.mock.calls[0] as unknown as string[])[2]).not.toContain("OWNER: lemme double check");
+    expect((extract.mock.calls[0] as unknown as string[])[2]).toContain("DONO: no refunds but u can cancel anytime");
+    expect((extract.mock.calls[0] as unknown as string[])[2]).not.toContain("DONO: lemme double check");
   });
 
   it("handoffs still waiting on an answer never block the answered ones behind them", async () => {

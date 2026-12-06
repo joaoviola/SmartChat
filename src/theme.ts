@@ -73,12 +73,33 @@ const LIGHT = `--bg:#fff;--ink:#1f1f1f;--mut:#6b6b6b;--line:#d9d9d9;--hover:#f7f
 const CHEV = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e8e8e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
 
 // The app's mark: one emoji, used as the logo (rail, login page) and the site icon, so they always match.
+export const DEFAULT_BRAND = "FewChat";
 export const LOGO = "📫";
+
+// White label: a marca é um emoji (o padrão) ou a URL https de uma imagem. Tudo que desenha a marca passa por aqui,
+// para a sidebar, a tela de login, o favicon e o manifesto do app darem sempre a mesma coisa.
+export const isImageLogo = (logo: string) => /^(https:\/\/\S+|data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+)$/i.test(logo.trim());
+// O tipo da imagem, para o manifesto do app: lido do data URI quando o logo foi enviado como arquivo.
+export const logoMime = (logo: string) => logo.trim().match(/^data:(image\/[a-z+]+);base64,/i)?.[1] ?? "image/png";
+export const logoMark = (logo: string = LOGO) =>
+  isImageLogo(logo) ? `<img src="${logo.replace(/"/g, "&quot;")}" alt="" style="width:100%;height:100%;object-fit:contain">` : logo;
+export const faviconFor = (logo: string = LOGO) =>
+  isImageLogo(logo)
+    ? `<link rel="icon" href="${logo.replace(/"/g, "&quot;")}"><link rel="apple-touch-icon" href="${logo.replace(/"/g, "&quot;")}">`
+    : `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(svgFor(logo))}"><link rel="apple-touch-icon" href="data:image/svg+xml,${encodeURIComponent(svgFor(logo))}">`;
+export const svgFor = (logo: string = LOGO) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${logo}</text></svg>`;
 // The site icon: the logo emoji as an SVG, inline on every page and served at /favicon.ico for anything that asks there.
 export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${LOGO}</text></svg>`;
 export const FAVICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}">`;
 
-export const HEAD = `${FAVICON}<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem("nav")==="min")document.documentElement.classList.add("nav-min")}catch(e){}
+// O ícone agora vem da marca (page() em admin.ts chama faviconFor), por isso HEAD não traz mais o FAVICON fixo.
+// As linhas do PWA deixam o console instalável como app na tela inicial do celular.
+export const HEAD = `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>try{if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}catch(e){}
+try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem("nav")==="min")document.documentElement.classList.add("nav-min")}catch(e){}
 try{document.cookie="tz="+new Date().getTimezoneOffset()+";path=/;max-age=31536000;samesite=lax"}catch(e){}
 function setTheme(t){var d=document.documentElement;if(t)d.dataset.theme=t;else delete d.dataset.theme;try{t?localStorage.setItem("theme",t):localStorage.removeItem("theme")}catch(e){}
 document.querySelectorAll("[data-theme-btn]").forEach(function(b){b.setAttribute("aria-pressed",String((b.dataset.themeBtn||"")===(t||"")))})}

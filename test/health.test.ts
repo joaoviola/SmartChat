@@ -30,7 +30,7 @@ describe("phone alerts", () => {
     await checkHealth(e, T + 62 * MIN);
     expect(pushes).toHaveLength(1);
     expect(pushes[0].url).toBe("https://ntfy.sh/secret-topic");
-    expect(pushes[0].title).toContain("webhook is quiet");
+    expect(pushes[0].title).toContain("webhook do Instagram está quieto");
     await checkHealth(e, T + 122 * MIN); // an hour later, still quiet: again
     expect(pushes).toHaveLength(2);
   });
@@ -100,7 +100,7 @@ describe("Home's delivery problems", () => {
     const by = Object.fromEntries(problems.map((p) => [p.kind, p]));
     expect(Object.keys(by).sort()).toEqual(["comment DM", "comment DM waiting to retry", "flow message"]);
     expect(by["comment DM waiting to retry"].n).toBe(1);
-    expect(by["comment DM waiting to retry"].detail).toContain("Instagram is limiting new conversations");
+    expect(by["comment DM waiting to retry"].detail).toContain("O Instagram está limitando conversas novas");
     expect(by["comment DM"].n).toBe(1);
     expect(by["flow message"].n).toBe(2);
     expect(by["flow message"].detail).toContain("boom");

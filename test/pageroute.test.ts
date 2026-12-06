@@ -76,13 +76,13 @@ describe("Unified login with the Page known", () => {
     expect(await sendText(SYS, LEAD, "hi")).toBe(HOOK); // the Page answered with its own id: callers get the webhooks'
     await graph("/me/messages", { method: "POST", headers: { ...sys.headers, "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { comment_id: "c1" }, message: { text: "from your comment" } }) });
     await graph("/me/media?fields=id", sys);
-    await graph("/c1/replies?message=sent", { method: "POST", ...sys });
+    await graph("/c1/replies?message=enviado", { method: "POST", ...sys });
     await graph("/me/messenger_profile", { method: "POST", ...sys, body: "{}" });
     expect(calls.map((c) => [c.url, c.auth])).toEqual([
       ["https://graph.facebook.com/v26.0/me/messages", "Bearer EAApage"],
       ["https://graph.facebook.com/v26.0/me/messages", "Bearer EAApage"],
       [`https://graph.facebook.com/v26.0/${ACCT}/media?fields=id`, "Bearer EAAsys"],
-      ["https://graph.facebook.com/v26.0/c1/replies?message=sent", "Bearer EAAsys"],
+      ["https://graph.facebook.com/v26.0/c1/replies?message=enviado", "Bearer EAAsys"],
       [`https://graph.facebook.com/v26.0/${ACCT}/messenger_profile`, "Bearer EAAsys"],
     ]);
     expect(calls[1].body.recipient).toEqual({ comment_id: "c1" }); // a comment's private reply, untouched
@@ -301,7 +301,7 @@ describe("the Page is found and kept by the Worker", () => {
 describe("refusals callers tell by their words", () => {
   const refuse = (message: string, error_subcode: number) => Response.json({ error: { message, code: 100, error_subcode } }, { status: 400 });
 
-  it("too many new conversations reads as 'thread does not exist' however the Page words it (the comment queue goes by that)", async () => {
+  it("too many new conversas reads as 'thread does not exist' however the Page words it (the comment queue goes by that)", async () => {
     answer = () => refuse("Cannot start a conversation with this person right now", 2534001);
     await expect(sendText(SYS, LEAD, "a")).rejects.toThrow(/instagram 400 code 100: Cannot start a conversation with this person right now \(the thread does not exist\)/);
     answer = () => refuse("The thread owner has archived or deleted this conversation, or the thread does not exist.", 2534001);

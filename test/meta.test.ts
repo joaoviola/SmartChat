@@ -225,7 +225,7 @@ const comment = (text: string, id = "c1", from = LEAD, media = "reel1") => ({
   entry: [{ id: ME, time: 1, changes: [{ field: "comments", value: { id, text, from: { id: from, username: "lead.handle" }, media: { id: media } } }] }],
 });
 
-async function addTrigger(env: Env, keyword: string, media_id: string | null = null, public_reply: string | null = "sent 📩") {
+async function addTrigger(env: Env, keyword: string, media_id: string | null = null, public_reply: string | null = "enviado 📩") {
   await env.DB.prepare(`INSERT INTO triggers (keyword, media_id, dm, public_reply, created_at) VALUES (?1, ?2, ?3, ?4, 0)`)
     .bind(keyword, media_id, "here u go {{SKOOL_LINK}}", public_reply)
     .run();
@@ -263,7 +263,7 @@ describe("comment-to-DM", () => {
     const dms = graphCalls.filter((c) => c.url.endsWith("/me/messages"));
     expect(dms).toHaveLength(1);
     expect(dms[0].body).toEqual({ recipient: { comment_id: "c1" }, message: { text: "here u go https://www.skool.com/your-community/about" } });
-    expect(graphCalls.filter((c) => c.url.includes("/c1/replies?message=sent"))).toHaveLength(1);
+    expect(graphCalls.filter((c) => c.url.includes("/c1/replies?message=enviado"))).toHaveLength(1);
     expect(await status(env, "c1")).toBe("sent");
     expect((await db.history(env.DB, LEAD)).map((m) => [m.role, m.text])).toEqual([
       ["lead", "[commented on your post] AI 🔥"],

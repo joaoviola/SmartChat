@@ -64,22 +64,22 @@ export async function fetchCommunity(token: string): Promise<Community> {
   };
 }
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
 
 // The block the model reads. Calls that happen on the same time slot twice or more in the calendar's window are the
 // regular schedule; anything else still ahead is listed on its own. No "next call" line: it would go stale between
 // refreshes, and the model doesn't know today's date.
 export function renderCommunity(c: Community, now: number): string {
   const zone = c.tz === "America/Chicago" ? "Central" : c.tz;
-  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: c.tz, ...o }).format(d);
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { timeZone: c.tz, ...o }).format(d);
   const time = (d: Date) => fmt(d, { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(/\s/g, "").toLowerCase();
   const day = (d: Date) => fmt(d, { weekday: "short" });
-  const date = (d: Date) => `${day(d)} ${fmt(d, { month: "short", day: "numeric" })} at ${time(d)} ${zone}`;
+  const date = (d: Date) => `${day(d)} ${fmt(d, { month: "short", day: "numeric" })} às ${time(d)} ${zone}`;
 
   const slots = new Map<string, { title: string; span: string; days: Set<string>; desc: string; zoom: boolean; count: number }>();
   for (const e of c.events) {
     const start = new Date(e.startTime);
-    const title = e.metadata?.title?.trim() || "Group call";
+    const title = e.metadata?.title?.trim() || "Call em grupo";
     const span = `${time(start).replace(/(am|pm)$/, (m) => (time(new Date(e.endTime)).endsWith(m) ? "" : m))}-${time(new Date(e.endTime))}`;
     const key = `${title}|${span}`;
     const s = slots.get(key) ?? { title, span, days: new Set<string>(), desc: e.metadata?.description?.trim() ?? "", zoom: /zoom/i.test(e.metadata?.location ?? ""), count: 0 };
@@ -88,27 +88,27 @@ export function renderCommunity(c: Community, now: number): string {
     slots.set(key, s);
   }
   const regular = [...slots.values()].filter((s) => s.count >= 2);
-  const oneOffs = c.events.filter((e) => new Date(e.startTime).getTime() > now && !regular.some((s) => s.title === (e.metadata?.title?.trim() || "Group call")));
+  const oneOffs = c.events.filter((e) => new Date(e.startTime).getTime() > now && !regular.some((s) => s.title === (e.metadata?.title?.trim() || "Call em grupo")));
 
   const d = c.daily.slice(0, 7);
   const lines = [
-    `# Live community facts (read from Skool ${fmt(new Date(now), { month: "short", day: "numeric" })}; these are current, answer from them)`,
-    `Members: ${c.members}.${d.length ? ` Active on a normal day: about ${Math.min(...d)}-${Math.max(...d)} members (yesterday ${d[0]}).` : ""}${c.weekly ? ` Active in the last 7 days: ${c.weekly}.` : ""}`,
+    `# Fatos atuais da comunidade (lidos do Skool em ${fmt(new Date(now), { month: "short", day: "numeric" })}; estão atualizados, responda com base neles)`,
+    `Membros: ${c.members}.${d.length ? ` Ativos num dia normal: cerca de ${Math.min(...d)}-${Math.max(...d)} membros (ontem ${d[0]}).` : ""}${c.weekly ? ` Ativos nos últimos 7 dias: ${c.weekly}.` : ""}`,
   ];
   if (regular.length || oneOffs.length) {
-    lines.push(`Group calls (times ${zone}):`);
+    lines.push(`Calls em grupo (horários ${zone}):`);
     for (const s of regular) {
-      const days = [...s.days].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b)).join(" and ");
-      lines.push(`- ${s.title}: every ${days}, ${s.span}${s.zoom ? " on Zoom" : ""}.${s.desc ? ` ${s.desc}` : ""}`);
+      const days = [...s.days].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b)).join(" e ");
+      lines.push(`- ${s.title}: toda ${days}, ${s.span}${s.zoom ? " no Zoom" : ""}.${s.desc ? ` ${s.desc}` : ""}`);
     }
-    for (const e of oneOffs) lines.push(`- ${e.metadata?.title?.trim() || "Group call"}: ${date(new Date(e.startTime))}.`);
+    for (const e of oneOffs) lines.push(`- ${e.metadata?.title?.trim() || "Call em grupo"}: ${date(new Date(e.startTime))}.`);
   }
   const courses = c.courses.filter((x) => x.metadata?.title);
   if (courses.length) {
-    lines.push(`Classroom (${courses.length} courses):`);
+    lines.push(`Sala de aula (${courses.length} cursos):`);
     for (const x of courses) {
       const m = x.metadata!;
-      lines.push(`- ${m.title!.trim()}${m.numModules ? ` (${m.numModules} lessons)` : ""}${m.desc?.trim() ? `: ${m.desc.trim()}` : ""}`);
+      lines.push(`- ${m.title!.trim()}${m.numModules ? ` (${m.numModules} aulas)` : ""}${m.desc?.trim() ? `: ${m.desc.trim()}` : ""}`);
     }
   }
   return lines.join("\n");

@@ -6,7 +6,7 @@ import worker from "../src/index";
 import { graph, graphUnheld, hmacHex, metaBusy, metaHeld, useMetaState } from "../src/meta";
 import type { Env } from "../src/setter";
 
-// Meta's rate limits (RATE_LIMITED in src/meta.ts): one answer holds every call, shared through D1, and what was
+// Limite de requisições da Metas (RATE_LIMITED in src/meta.ts): one answer holds every call, shared through D1, and what was
 // stopped waits instead of failing. Seen live 2026-11-27: code 4 on every call for 17 minutes under a viral reel.
 
 const ME = "17840000000000001";
@@ -66,7 +66,7 @@ afterEach(() => {
 const send = (text: string) => graph("/me/messages", { method: "POST", headers: { Authorization: "Bearer IGAAtok", "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { id: LEAD }, message: { text } }) });
 const hold = async (d1: D1Database, kind = "ig") => JSON.parse((await db.getSetting(d1, "meta_hold")) ?? "{}")[kind] ?? null;
 
-describe("Meta's rate limit", () => {
+describe("Limite de requisições da Meta", () => {
   it("holds every call once Meta answers one, for longer each time, and starts over once it lifts", async () => {
     const d1 = makeD1();
     useMetaState(d1, null, null);

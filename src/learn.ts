@@ -1,7 +1,7 @@
 // The setter learns from the owner. When it hands a question off and the owner answers it themselves (from the Inbox or the IG
 // app), Opus turns his answer into general facts and adds them to setting `learned_knowledge`, which the setter reads
 // next to the product knowledge and the live Skool facts. Next time anyone asks the same thing, the AI answers it.
-// Settings → "What the AI learned" shows the list to edit or delete.
+// Settings → "O que a IA aprendeu" shows the list to edit or delete.
 
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
@@ -99,9 +99,9 @@ export async function learnFromHandoffs(env: Env, now: number, extract: typeof e
       .bind(h.subscriber_id, h.after_message_id)
       .all<{ role: string; text: string }>();
     const convo = [
-      ...before.reverse().map((m) => `${m.role === "lead" ? "THEM" : "SETTER"}: ${m.text}`),
-      `(the setter handed this to the owner: ${h.note ?? "no note"})`,
-      ...his.map((m) => `OWNER: ${m.text}`),
+      ...before.reverse().map((m) => `${m.role === "lead" ? "ELA" : "CLOSER"}: ${m.text}`),
+      `(o closer repassou isso para o dono: ${h.note ?? "sem nota"})`,
+      ...his.map((m) => `DONO: ${m.text}`),
     ].join("\n");
     const free = (await liveMagnets(env.DB)).map((m) => `- ${m.name}`).join("\n");
     const known = `${KNOWLEDGE}\n\n${await liveKnowledge(env.DB)}${free ? `\n\n# Free guides/builds the setter can already send\n${free}` : ""}`;

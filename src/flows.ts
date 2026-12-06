@@ -302,11 +302,22 @@ async function lastLeadText(d: D1Database, lead: string): Promise<string> {
   return (row?.text ?? "").replace(/^\[replying to your story\]\s*/, "");
 }
 
+// Só o "sim" entra em cache (setting `follows:<lead>`, com a hora da consulta). O "não" nunca: o template de
+// seguidores manda quem não segue tocar em "Segui" e volta para esta mesma condição, então um "não" guardado
+// prenderia a pessoa no laço para sempre. Cachear o "sim" é o que importa para o orçamento: quem já te segue é a
+// maior parte do público, e cada consulta dessas sai das ~200 chamadas/hora do app (meta.ts, lane "lookup").
+const FOLLOWS_TTL_MS = 6 * 60 * 60 * 1000;
+const followsKey = (lead: string) => `follows:${lead}`;
+
 // Needs the lead's consent (they've messaged or tapped), which every DM-started flow has. Anything else = no.
-async function follows(token: string, lead: string): Promise<boolean> {
+async function follows(run: Run): Promise<boolean> {
+  const at = Number(await db.getSetting(run.env.DB, followsKey(run.lead)));
+  if (at > 0 && run.now - at < FOLLOWS_TTL_MS) return true;
   try {
-    const p = await graph<{ is_user_follow_business?: boolean }>(`/${lead}?fields=is_user_follow_business`, { headers: { Authorization: `Bearer ${token}` } }, "lookup");
-    return p.is_user_follow_business === true;
+    const p = await graph<{ is_user_follow_business?: boolean }>(`/${run.lead}?fields=is_user_follow_business`, { headers: { Authorization: `Bearer ${run.token}` } }, "lookup");
+    const yes = p.is_user_follow_business === true;
+    if (yes) await db.setSetting(run.env.DB, followsKey(run.lead), String(run.now));
+    return yes;
   } catch (e) {
     if (RATE_LIMITED.test(String(e))) throw e; // not a "no": the walk waits at this condition (walkAt)
     return false;
@@ -327,7 +338,7 @@ async function check(run: Run, r: Rule): Promise<boolean> {
       yes = matches(r.value, run.text ?? (await lastLeadText(d, run.lead)));
       break;
     case "follows":
-      yes = await follows(run.token, run.lead);
+      yes = await follows(run);
       break;
     case "paused":
       yes = (await db.getLead(d, run.lead))?.status === "paused";

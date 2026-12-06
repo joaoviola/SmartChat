@@ -6,7 +6,7 @@ import { IG_HANDLE } from "./brand";
 import * as db from "./db";
 import { graph, hmacHex } from "./meta";
 import type { Env } from "./setter";
-import { FAVICON, LOGO } from "./theme";
+import { DEFAULT_BRAND, faviconFor, LOGO, logoMark } from "./theme";
 
 const COOKIE = "dms_session";
 const TTL_S = 90 * 24 * 60 * 60;
@@ -40,19 +40,21 @@ export async function ownerId(env: Env): Promise<string | null> {
   return me.user_id;
 }
 
-// On an iPhone, Instagram's app claims instagram.com/consent/ (its "Allow" screen), so the Instagram button bounces
-// into the app mid-sign-in. Phones only get the password form (iCloud Keychain saves it, Face ID fills it).
+// No login antigo (Instagram login) o app do Instagram reivindica instagram.com/consent/ (a tela "Permitir") e
+// sequestra o botão no meio do caminho, por isso o telefone só via o formulário de senha. O Unified login passa por
+// facebook.com -> business.facebook.com, que o app não intercepta: lá o botão funciona no celular e é oferecido junto
+// com a senha (que continua, e o Keychain / Face ID preenchem).
 export const isPhone = (req: Request | null) => /iPhone|iPad|iPod|Android/i.test(req?.headers.get("User-Agent") ?? "");
 
-export function loginPage(error: string | null = null, req: Request | null = null): Response {
-  const phone = isPhone(req);
-  const ig = `<a class="btn" href="/auth/login">Log in with Instagram</a>`;
+export function loginPage(error: string | null = null, req: Request | null = null, unified = false, brand = { name: DEFAULT_BRAND, logo: LOGO }): Response {
+  const phone = isPhone(req) && !unified; // no Unified login o botão vale também no celular
+  const ig = `<a class="btn" href="/auth/login">Entrar com o Instagram</a>`;
   const pw = `<form method="post" action="/login" class="pw">
 <input name="username" autocomplete="username" value="${IG_HANDLE}" readonly aria-label="Account">
-<input name="password" type="password" autocomplete="current-password" placeholder="Password" required aria-label="Password">
-<button>Log in</button></form>`;
+<input name="password" type="password" autocomplete="current-password" placeholder="Senha" required aria-label="Senha">
+<button>Entrar</button></form>`;
   return new Response(
-    `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Log in · FewChat</title>${FAVICON}
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar · ${brand.name}</title>${faviconFor(brand.logo)}
 <style>
 :root{--bg:#fff;--ink:#000;--mut:#737373;--line:#dbdbdb}
 @media (prefers-color-scheme:dark){:root{--bg:#000;--ink:#f5f5f5;--mut:#a8a8a8;--line:#262626}}
@@ -67,12 +69,12 @@ a.btn:hover{background:#1877f2}.err{color:#ed4956;margin:0 0 18px}.alt{display:b
 .or{display:flex;align-items:center;gap:14px;color:var(--mut);font-size:12px;font-weight:600;margin:20px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .hint{color:var(--mut);font-size:12px;margin:10px 0 0}
 </style></head><body><main>
-<div class="logo" aria-hidden="true">${LOGO}</div>
-<h1>FewChat</h1><p>${phone ? "Log in to FewChat." : "Log in with the Instagram account FewChat runs on."}</p>
+<div class="logo" aria-hidden="true">${logoMark(brand.logo)}</div>
+<h1>${brand.name}</h1><p>${phone ? `Entre no ${brand.name}.` : `Entre com a conta do Instagram em que o ${brand.name} roda.`}</p>
 ${error ? `<p class="err">${error.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}</p>` : ""}
-${phone ? `${pw}<p class="hint">You stay logged in for 90 days. Your phone can save this and fill it with Face ID.</p>` : `<div class="ig">${ig}<div class="or">OR</div></div>${pw}`}
-</main><script>/* iPads and "desktop site" phones look like a Mac to the server: drop the Instagram button on touch screens */
-if (navigator.maxTouchPoints > 1) document.querySelectorAll(".ig").forEach((e) => e.remove());</script></body></html>`,
+${phone ? `${pw}<p class="hint">Você fica logado por 90 dias. Seu celular pode salvar isso e preencher com Face ID.</p>` : `<div class="ig">${ig}<div class="or">OU</div></div>${pw}`}
+</main>${unified ? "" : `<script>/* iPads and "desktop site" phones look like a Mac to the server: drop the Instagram button on touch screens */
+if (navigator.maxTouchPoints > 1) document.querySelectorAll(".ig").forEach((e) => e.remove());</script>`}</body></html>`,
     { status: error ? 403 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
 }

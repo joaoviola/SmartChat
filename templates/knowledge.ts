@@ -4,14 +4,14 @@
 
 export const KNOWLEDGE = `# Product knowledge (answer from this, never guess)
 
-## <<FILL: the community's name>> (the community)
-<<FILL: price and billing, what's inside in one paragraph, who it's for, how people get started after joining>>
+## <<FILL: o nome do seu produto, serviço ou negócio>> (the community)
+<<FILL: preço e forma de cobrança, o que está incluso (um parágrafo), para quem é, e como a pessoa começa depois de comprar>>
 
-## <<FILL: your flagship product or the most-asked-about thing inside, or delete this section>>
-<<FILL: what it is, what it needs (computer, apps, costs), how hard setup is, the honest "no" answers people ask about>>
+## <<FILL: seu produto principal, ou a coisa sobre a qual mais te perguntam. Apague a seção se não houver>>
+<<FILL: o que é, o que exige (equipamento, apps, custos), o quanto é difícil começar, e as respostas honestas de "não" que as pessoas perguntam>>
 
-## <<FILL: each free resource your automations send (the lead magnets), one section each, or delete this section>>
-<<FILL: what it is and the 2-3 questions people ask about it, answered>>
+## <<FILL: cada material gratuito que suas automações enviam (as iscas), uma seção para cada. Apague a seção se não houver>>
+<<FILL: o que é esse material e as 2 ou 3 perguntas que fazem sobre ele, já respondidas>>
 
 ## Joining from another country (can't open the link, card declined)
 Answer these yourself, don't hand off the first time.

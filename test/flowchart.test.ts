@@ -74,6 +74,6 @@ describe("flow chart", () => {
   it("all zeros draws no band and says so", () => {
     const html = flowChart(steps([0, 0, 0, 0, 0, 0]), NAMES);
     expect(html).not.toContain('class="fc-flow"');
-    expect(html).toContain("No leads in this range yet.");
+    expect(html).toContain("Nenhum lead neste período ainda.");
   });
 });

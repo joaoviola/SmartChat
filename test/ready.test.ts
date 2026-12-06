@@ -30,9 +30,9 @@ const makeEnv = (over: Partial<Env> = {}): Env =>
 
 describe("the AI needs a script and a key before it can run", () => {
   it("a script with blanks left, or no API key, blocks it; both in place don't", () => {
-    expect(aiBlocker({ ANTHROPIC_API_KEY: "k" }, "You are <<FILL: your full name>>")).toContain("script");
-    expect(aiBlocker({}, "You are Sam")).toContain("API key");
-    expect(aiBlocker({ ANTHROPIC_API_KEY: "" }, "You are Sam")).toContain("API key");
+    expect(aiBlocker({ ANTHROPIC_API_KEY: "k" }, "You are <<FILL: your full name>>")).toContain("roteiro");
+    expect(aiBlocker({}, "You are Sam")).toContain("Anthropic");
+    expect(aiBlocker({ ANTHROPIC_API_KEY: "" }, "You are Sam")).toContain("Anthropic");
     expect(aiBlocker({ ANTHROPIC_API_KEY: "k" }, "You are Sam")).toBeNull();
   });
 
@@ -41,9 +41,9 @@ describe("the AI needs a script and a key before it can run", () => {
     await db.recordInbound(env.DB, { subscriber_id: "1", username: "realguy", first_name: "Real", text: "hey", mid: "m1" }, Date.now());
 
     const page = await (await worker.fetch(new Request("https://x/admin/ai", { headers: auth }), env, ctx)).text();
-    expect(page).toContain("AI replies off");
-    expect(page).toContain("Not set up yet");
-    expect(page).toContain("Anthropic API key");
+    expect(page).toContain("Respostas da IA desligadas");
+    expect(page).toContain("Ainda não configurada");
+    expect(page).toContain("chave da Anthropic");
 
     const flip = await worker.fetch(new Request("https://x/admin/ai", { method: "POST", headers: auth }), env, ctx);
     expect(flip.status).toBe(303);
@@ -60,7 +60,7 @@ describe("the AI needs a script and a key before it can run", () => {
   it("an AI that's already on can always be switched off", async () => {
     const env = makeEnv({ ANTHROPIC_API_KEY: "", AUTOPILOT: "true" });
     const page = await (await worker.fetch(new Request("https://x/admin/ai", { headers: auth }), env, ctx)).text();
-    expect(page).toContain("Turn off");
+    expect(page).toContain("Desligar");
     await worker.fetch(new Request("https://x/admin/ai", { method: "POST", headers: auth }), env, ctx);
     expect((await getConfig(env)).autopilot).toBe(false);
   });

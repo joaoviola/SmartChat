@@ -166,7 +166,7 @@ describe("buildMessage", () => {
   });
 });
 
-describe("DM keyword automations", () => {
+describe("Palavra-chave em DM automations", () => {
   it("answer instantly, once per person, and the AI only takes the next message", async () => {
     const env = await connected();
     await addAuto(env, { keyword: "guide, ai", dm: "here's the guide {{SKOOL_LINK}}", quick_replies: "Thanks!" });
@@ -209,7 +209,7 @@ describe("DM keyword automations", () => {
     expect(s?.tapped_at).not.toBeNull();
   });
 
-  it("story replies match the reply text (not the prefix), fall back to DM keywords; mentions get the mention reply", async () => {
+  it("story replies match the reply text (not the prefix), fall back to Palavra-chave em DMs; mentions get the mention reply", async () => {
     const env = await connected();
     await addAuto(env, { source: "story", keyword: "story", dm: "story auto" });
     await addAuto(env, { source: "dm", keyword: "fire", dm: "dm auto" });
@@ -235,7 +235,7 @@ describe("DM keyword automations", () => {
     expect(sends()).toHaveLength(2);
   });
 
-  it("the welcome message goes to brand-new conversations only, and a keyword beats it", async () => {
+  it("the welcome message goes to brand-new conversas only, and a keyword beats it", async () => {
     const env = await connected();
     await addAuto(env, { source: "welcome", dm: "welcome in! what are u building?" });
     await addAuto(env, { keyword: "guide", dm: "guide" });
@@ -397,17 +397,17 @@ describe("multi-step flows", () => {
 
   it("a comment's private reply carries the button; the tap opens the window for the rest", async () => {
     const env = await connected();
-    const id = await addAuto(env, { source: "comment", keyword: "whop", dm: "tap for the guide", next_title: "Send it" });
+    const id = await addAuto(env, { source: "comment", keyword: "whop", dm: "tap for the guide", next_title: "Manda" });
     await addStep(env, id, 0, { text: "here: {{SKOOL_LINK}}" });
     await post(env, comment("WHOP"));
     expect(sends()[0].body.recipient).toEqual({ comment_id: "c1" });
-    expect(sent()[0].attachment.payload.buttons).toEqual([{ type: "postback", title: "Send it", payload: "b:1:nx" }]);
-    await post(env, tap("Send it", "b:1:nx"));
+    expect(sent()[0].attachment.payload.buttons).toEqual([{ type: "postback", title: "Manda", payload: "b:1:nx" }]);
+    await post(env, tap("Manda", "b:1:nx"));
     expect(sent()[1]).toEqual({ text: `here: ${LINK}` });
     expect(await thread(env)).toEqual([
       ["lead", "[commented on your post] WHOP"],
-      ["bot", "tap for the guide\n[buttons: Send it]"],
-      ["lead", "[tapped] Send it"],
+      ["bot", "tap for the guide\n[buttons: Manda]"],
+      ["lead", "[tapped] Manda"],
       ["bot", `here: ${LINK}`],
     ]);
   });
@@ -415,7 +415,7 @@ describe("multi-step flows", () => {
   it("if Instagram refuses a template as a private reply, the comment still gets the text with the link", async () => {
     const env = await connected();
     refuseTemplatesToComments = true;
-    await addAuto(env, { source: "comment", keyword: "whop", dm: "the guide:", button_title: "Open", button_url: "https://notion.so/g" });
+    await addAuto(env, { source: "comment", keyword: "whop", dm: "the guide:", button_title: "Abrir", button_url: "https://notion.so/g" });
     await post(env, comment("whop"));
     expect(sent()[1]).toEqual({ text: "the guide:\nhttps://notion.so/g" });
     expect((await env.DB.prepare(`SELECT status FROM comments`).first<{ status: string }>())?.status).toBe("sent");
@@ -529,7 +529,7 @@ describe("a database restart mid-way", () => {
     expect(await commentStatus(env)).toBe("sent");
   });
 
-  it("a DM keyword cut off before its automation ran gets it from the cron, once", async () => {
+  it("a Palavra-chave em DM cut off before its automation ran gets it from the cron, once", async () => {
     const env = await connected();
     await addAuto(env, { source: "dm", keyword: "guide", dm: "here u go" });
     const d = restarting(env);

@@ -84,7 +84,7 @@ describe("bubbles", () => {
       { id: 1, subscriber_id: "1", role: "bot", text: "sent the resource", created_at: 0, mid: null },
       { id: 2, subscriber_id: "1", role: "lead", text: "thanks", created_at: 0, mid: null },
     ]);
-    expect(t).toContain("YOU: sent the resource\nTHEM: thanks");
+    expect(t).toContain("VOCÊ: sent the resource\nELA: thanks");
   });
 });
 
@@ -120,7 +120,7 @@ describe("tick", () => {
     expect(sent).toHaveLength(1); // AI on: that one draft goes out, once
   });
 
-  it("AI off drafts nothing at all", async () => {
+  it("IA desligada drafts nothing at all", async () => {
     const env = makeEnv({ AUTOPILOT: "false" });
     await db.recordInbound(env.DB, inbound("hey"), T0);
     await tick(env, T0 + MIN);

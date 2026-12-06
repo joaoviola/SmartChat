@@ -49,9 +49,9 @@ export async function transcribe(ai: Ai, url: string): Promise<string | null> {
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 
 const ASK = {
-  image: "A lead sent this image in an Instagram DM to the owner of this Instagram account. In one or two short sentences, say what it shows, including any readable text. Description only.",
-  post: "A lead shared this Instagram post in a DM to the owner of this Instagram account. In one or two short sentences, say what it shows, including any readable text. Description only.",
-  story: "This is the creator's own Instagram story, which a lead just replied to in a DM. In one short sentence, say what it shows, including any readable text. Description only.",
+  image: "Um lead mandou esta imagem numa DM do Instagram para o dono desta conta. Em uma ou duas frases curtas, em português do Brasil, diga o que ela mostra, incluindo qualquer texto legível. Só a descrição.",
+  post: "Um lead compartilhou este post do Instagram numa DM para o dono desta conta. Em uma ou duas frases curtas, em português do Brasil, diga o que ele mostra, incluindo qualquer texto legível. Só a descrição.",
+  story: "Este é o story do próprio criador no Instagram, que um lead acabou de responder numa DM. Em uma frase curta, em português do Brasil, diga o que ele mostra, incluindo qualquer texto legível. Só a descrição.",
 };
 type Look = keyof typeof ASK;
 

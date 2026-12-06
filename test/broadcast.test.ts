@@ -151,8 +151,8 @@ describe("broadcasts", () => {
     expect(dms()).toEqual(["a", "b"]);
     const b = await get(env, id);
     expect(b.status).toBe("paused");
-    expect(b.note).toMatch(/cap of 2 \(1 more/);
-    expect(alerts().join()).toMatch(/cap of 2/);
+    expect(b.note).toMatch(/limite de 2 \(1 ainda/);
+    expect(alerts().join()).toMatch(/limite de 2/);
   });
 
   it("pauses itself the moment Instagram says limit or spam", async () => {

@@ -32,14 +32,14 @@ describe("live community facts", () => {
   it("renders size, daily activity, the weekly call slots, upcoming one-offs and the classroom", () => {
     expect(renderCommunity(COMMUNITY, NOW)).toBe(
       [
-        "# Live community facts (read from Skool Oct 29; these are current, answer from them)",
-        "Members: 694. Active on a normal day: about 96-127 members (yesterday 123). Active in the last 7 days: 366.",
-        "Group calls (times Central):",
-        "- 📚 Office Hours: every Tue and Thu, 4-5pm on Zoom. Come ask questions, get support, and hang out with the crew!",
-        "- Launch workshop: Thu Nov 5 at 12:30pm Central.",
-        "Classroom (2 courses):",
-        "- Claude Video Editor ✂️ (5 lessons): Fully Automated Claude Video Editing System",
-        "- Group Call Recordings (55 lessons)",
+        "# Fatos atuais da comunidade (lidos do Skool em 29 de out.; estão atualizados, responda com base neles)",
+        "Membros: 694. Ativos num dia normal: cerca de 96-127 membros (ontem 123). Ativos nos últimos 7 dias: 366.",
+        "Calls em grupo (horários Central):",
+        "- 📚 Office Hours: toda ter. e qui., 16-17 no Zoom. Come ask questions, get support, and hang out with the crew!",
+        "- Launch workshop: qui. 5 de nov. às 12:30 Central.",
+        "Sala de aula (2 cursos):",
+        "- Claude Video Editor ✂️ (5 aulas): Fully Automated Claude Video Editing System",
+        "- Group Call Recordings (55 aulas)",
       ].join("\n"),
     );
   });
@@ -49,12 +49,12 @@ describe("live community facts", () => {
     let reads = 0;
     const ok = async () => (reads++, COMMUNITY);
     await refreshCommunity(env, NOW, ok);
-    expect(await db.getSetting(env.DB, "community_facts")).toContain("every Tue and Thu, 4-5pm");
+    expect(await db.getSetting(env.DB, "community_facts")).toContain("toda ter. e qui., 16-17");
     await refreshCommunity(env, NOW + 5 * HOUR, ok);
     expect(reads).toBe(1);
     const broken = async (): Promise<Community> => (reads++, Promise.reject(new Error("skool down")));
     await expect(refreshCommunity(env, NOW + 6 * HOUR, broken)).rejects.toThrow("skool down");
-    expect(await db.getSetting(env.DB, "community_facts")).toContain("every Tue and Thu, 4-5pm");
+    expect(await db.getSetting(env.DB, "community_facts")).toContain("toda ter. e qui., 16-17");
     await refreshCommunity(env, NOW + 6 * HOUR + 20 * 60_000, ok);
     expect(reads).toBe(2);
     await refreshCommunity(env, NOW + 6 * HOUR + 31 * 60_000, ok);

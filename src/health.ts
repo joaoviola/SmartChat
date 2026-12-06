@@ -56,7 +56,7 @@ const notComment = (f: string) =>
 
 const WAITING = "comment DM waiting to retry";
 // Instagram's wording when it's refusing new conversations (see comments.ts): reads as broken, so say what it means.
-const CAPPED = "Instagram is limiting new conversations for now. These retry by themselves once it eases off, and each commenter gets a public reply asking them to DM the keyword.";
+const CAPPED = "O Instagram está limitando conversas novas por enquanto. Elas tentam de novo sozinhas quando a limitação aliviar, e cada pessoa que comentou recebe uma resposta pública pedindo para mandar a palavra-chave na DM.";
 
 export async function recentProblems(d1: D1Database, since: number): Promise<Problem[]> {
   const { results } = await d1
@@ -115,7 +115,7 @@ export async function cronStep(env: Env, name: string, now: number, run: () => P
 export async function checkHealth(env: Env, now: number): Promise<void> {
   if (metaHeld(now)) {
     const until = new Date(metaHeldUntil()).toISOString().slice(11, 16);
-    await alert(env, "meta-limit", "Meta's rate limit", `Instagram answered "request limit reached". FewChat holds its calls until ${until} UTC; comment DMs and automation messages wait and go out after.`, now);
+    await alert(env, "meta-limit", "Limite de requisições da Meta", `O Instagram respondeu "request limit reached". O FewChat segura as chamadas até ${until} UTC; as DMs de comentário e as mensagens de automação esperam e saem depois.`, now);
   }
   const since = now - 15 * MIN;
   const failed = await env.DB.prepare(
@@ -138,7 +138,7 @@ export async function checkHealth(env: Env, now: number): Promise<void> {
 
   const heard = Number((await db.getSetting(env.DB, "webhook_at")) ?? 0);
   if (heard && now - heard > QUIET_MS) {
-    await alert(env, "webhook", "Instagram webhook is quiet", `Nothing from Instagram for ${Math.round((now - heard) / MIN)} min. The DM and comment backfills keep catching up, but check the Meta app's webhook subscription.`, now);
+    await alert(env, "webhook", "O webhook do Instagram está quieto", `Nada do Instagram há ${Math.round((now - heard) / MIN)} min. As recuperações de DM e comentário continuam correndo atrás, mas confira a inscrição do webhook no app da Meta.`, now);
   }
 
   // Failures that leave no send row (public replies, AI drafts, button taps, flow runs, token refresh): 3 of a kind in 15 min.
@@ -166,7 +166,7 @@ export async function checkHealth(env: Env, now: number): Promise<void> {
     .bind(now - 10 * MIN, metaHeld(now) ? 1 : 0)
     .first<{ overdue: number; sending: number }>();
   if ((flows?.overdue ?? 0) + (flows?.sending ?? 0) > 0) {
-    await alert(env, "flows", "Automations stuck", `${flows!.overdue} smart delays overdue, ${flows!.sending} flow messages stuck sending for 10+ min.`, now);
+    await alert(env, "flows", "Automações travadas", `${flows!.overdue} atrasos inteligentes vencidos, ${flows!.sending} mensagens de fluxo travadas enviando há mais de 10 min.`, now);
   }
 
   await env.DB.prepare(`DELETE FROM errors WHERE created_at < ?1`).bind(now - KEEP_ERRORS_MS).run();

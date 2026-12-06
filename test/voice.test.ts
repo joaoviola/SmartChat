@@ -26,8 +26,8 @@ describe("word variety", () => {
   });
 
   it("the transcript tells the model to skip them", () => {
-    expect(renderTranscript("Dex", DEX)).toContain("THEM: We have objection sessions\nYOU: objection reps with an AI over and over is lowk genius brother\n\nWords you've leaned on lately (don't use them in this reply): brother\nWrite your next move.");
-    expect(renderTranscript("Sam", [m("lead", "hey")])).toContain("THEM: hey\n\nWrite your next move.");
+    expect(renderTranscript("Dex", DEX)).toContain("ELA: We have objection sessions\nVOCÊ: objection reps with an AI over and over is lowk genius brother\n\nPalavras em que você se apoiou ultimamente (não use nesta resposta): brother\nEscreva sua próxima mensagem.");
+    expect(renderTranscript("Sam", [m("lead", "hey")])).toContain("ELA: hey\n\nEscreva sua próxima mensagem.");
   });
 
   it("drops bro/brother when one went out in the last 4 bubbles, and keeps only the first in a reply", () => {

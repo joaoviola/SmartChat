@@ -31,7 +31,7 @@ function makeEnv(): Env {
   };
 }
 
-// What the conversations API returns: newest-active thread first, each with its latest messages newest first.
+// What the conversas API returns: newest-active thread first, each with its latest messages newest first.
 // A group chat lists everyone in `members`.
 let threads: { updated: number; lead: string; id?: string; members?: { id: string; username: string }[]; msgs: { id: string; at: number; from: string; text: string }[] }[] = [];
 const calls: string[] = [];
@@ -127,7 +127,7 @@ describe("missed-DM sync", () => {
     await syncRecent(env, T0); // watermark
     const answerAll = globalThis.fetch;
     const tooMuch = () => Response.json({ error: { message: "Please reduce the amount of data you're asking for, then retry your request", code: 1 } }, { status: 500 });
-    // Instagram takes at most 5 conversations of 10 messages for this account.
+    // Instagram takes at most 5 conversas of 10 messages for this account.
     const sized = (url: string) => [Number(/[?&]limit=(\d+)/.exec(url)![1]), Number(/messages\.limit\((\d+)\)/.exec(decodeURIComponent(url))![1])];
     vi.stubGlobal("fetch", async (url: string) => (url.includes("/me/conversations") && (sized(url)[0] > 5 || sized(url)[1] > 10) ? (calls.push(url), tooMuch()) : answerAll(url)));
     threads = [{ updated: T0 + MIN, lead: LEAD, msgs: [{ id: "m1", at: T0 + MIN, from: LEAD, text: "hey" }] }];

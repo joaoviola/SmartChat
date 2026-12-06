@@ -113,6 +113,6 @@ describe("Skool roster", () => {
     // A verified DM join counts before the roster catches up.
     await d1.prepare(`INSERT INTO lead_tags (subscriber_id, tag, created_at) VALUES ('P', 'member', 1)`).run();
     expect(await customerLine(d1, "P")).toBe("already a paying member of Your Community");
-    expect(renderTranscript("Sam", [], "Write your next move.", "already a paying member of Your Community")).toContain("Lead: Sam\nCustomer: already a paying member");
+    expect(renderTranscript("Sam", [], "Escreva sua próxima mensagem.", "already a paying member of Your Community")).toContain("Lead: Sam\nCliente: already a paying member");
   });
 });

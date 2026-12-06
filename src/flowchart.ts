@@ -107,8 +107,8 @@ export function flowChart(steps: Step[], names: Record<string, string>, colors: 
 <svg class="fc-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs>${defs}</defs>
 ${flows.map((f) => `<path class="fc-flow" d="${f.d}" fill="url(#fc-f${f.from})"/>`).join("")}
 ${svgBars}</svg>
-<div class="fc-cols">${cols}</div>${start ? "" : '<div class="fc-empty">No leads in this range yet.</div>'}</div>
-<table class="sr"><caption>Leads by stage</caption><thead><tr><th scope="col">Stage</th><th scope="col">Reached</th><th scope="col">Made it through</th><th scope="col">% of previous</th><th scope="col">% of all</th></tr></thead><tbody>${rows}</tbody></table>`;
+<div class="fc-cols">${cols}</div>${start ? "" : '<div class="fc-empty">Nenhum lead neste período ainda.</div>'}</div>
+<table class="sr"><caption>Leads por estágio</caption><thead><tr><th scope="col">Estágio</th><th scope="col">Alcançaram</th><th scope="col">Passaram</th><th scope="col">% do anterior</th><th scope="col">% do total</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 // Flow chart styles, kept here so theme.ts stays untouched. Columns sit over the SVG; the bars live under the labels.

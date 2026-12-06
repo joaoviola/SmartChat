@@ -1,6 +1,7 @@
 import { refreshProfiles } from "./profiles";
 import { syncRecent } from "./sync";
-import { DISCLOSE, DISCLOSURE, AUTOPILOT_MAX_DELAY_MS, clearOutgoing, leadsNeedingFollowUp, lockLead, markOutgoing, resumeManualPauses, scheduleFollowUp, unlockLead } from "./autonomy";
+import { script } from "./training";
+import { DISCLOSURE, discloseOn, AUTOPILOT_MAX_DELAY_MS, clearOutgoing, leadsNeedingFollowUp, lockLead, markOutgoing, resumeManualPauses, scheduleFollowUp, unlockLead } from "./autonomy";
 import { decide, FOLLOW_UP_ASK, type Decision } from "./brain";
 import { pruneMediaCache, saveReplyTo } from "./attachments";
 import * as db from "./db";
@@ -169,7 +170,8 @@ export async function draftFor(env: Env, lead: db.Lead, now: number, mode: "repl
       if (done) return null;
     }
     const who = [lead.first_name, lead.username && `(@${lead.username})`].filter(Boolean).join(" ") || null; // both: the name says more about who they are
-    const decision = await decide(env.ANTHROPIC_API_KEY, who, thread, mode === "follow_up" ? FOLLOW_UP_ASK : undefined, await customerLine(env.DB, lead.subscriber_id), (await leadMagnet(env.DB, lead.subscriber_id))?.name ?? null, await liveMagnets(env.DB), await liveKnowledge(env.DB), meter(env.DB, mode, lead.subscriber_id));
+    const trained = await script(env.DB);
+    const decision = await decide(env.ANTHROPIC_API_KEY, who, thread, mode === "follow_up" ? FOLLOW_UP_ASK : undefined, await customerLine(env.DB, lead.subscriber_id), (await leadMagnet(env.DB, lead.subscriber_id))?.name ?? null, await liveMagnets(env.DB), await liveKnowledge(env.DB), meter(env.DB, mode, lead.subscriber_id), trained.prompt, trained.knowledge);
     // The thread moved on while the model was thinking (lead typed, the owner answered): this draft is stale.
     if (mode === "follow_up") {
       const newest = await env.DB.prepare(`SELECT MAX(id) AS id FROM messages WHERE subscriber_id = ?1`).bind(lead.subscriber_id).first<{ id: number }>();
@@ -215,7 +217,7 @@ export async function sendDraft(env: Env, draft: db.Draft, now: number, edited?:
     return;
   }
   const bubbles = edited ?? (JSON.parse(draft.bubbles) as string[]);
-  const disclose = Boolean(DISCLOSE && opts.auto && bubbles.length && !lead.disclosed_at);
+  const disclose = Boolean(opts.auto && bubbles.length && !lead.disclosed_at) && (await discloseOn(env.DB));
   if (bubbles.length) {
     const out = await fillTracked(env, draft.subscriber_id, bubbles, now);
     if (disclose) out.push(DISCLOSURE);

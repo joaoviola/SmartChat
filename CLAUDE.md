@@ -133,3 +133,38 @@ node scripts/fc.mjs # automations from the terminal: list, show, posts, comments
 - Removing an install: `wrangler queues consumer remove <name>-send <name>` first (a Worker that consumes a queue can't be deleted), then `wrangler delete --name <name>`, `wrangler queues delete <name>-send`, `wrangler d1 delete <name>`.
 - Cloudflare's remote D1 refuses an upload containing an empty statement (a stray `;`), which the local one accepts: test SQL changes against a real database, not only `--local`.
 - After a non-trivial change, note what was non-obvious here so the next session doesn't relearn it.
+
+## Portuguese (pt-BR) translation
+
+This install's console, public pages and shipped DM copy are translated to Brazilian Portuguese. There is no i18n
+layer: the strings are inline, as upstream writes them. What that means for anyone changing this:
+
+- **Identifiers stayed English, only labels moved.** `Section` in `src/admin.ts` ("Dashboard", "Inbox", ...) feeds
+  `body class="p-<key>"` and the CSS in `theme.ts`, so its members must stay as they are; `NAV` and `TITLE` hold the
+  visible words. Same split for `leads.stage` (`STAGE_PT` in `src/dashboard.ts`), `comments.status` (`STATUS_PT` in
+  `src/admin.ts`) and `statusOf` (`STATUS_PT` in `src/admin_flows.ts`): the DB value and the CSS class are English,
+  the rendered word is Portuguese.
+- **The bracket markers are NOT translated** (`[voice note]`, `[image]`, `[shared a post]`, `[tapped]`, `[unsent]`).
+  They are written in four places (`meta.ts`, `sync.ts`, `media.ts`, parsed back by `TAG_TYPE` in `attachments.ts`),
+  stored in `messages.text`, matched by SQL (`NOT_TAP` in `home.ts` is `text NOT LIKE '[tapped]%'`) and documented to
+  the model in `src/prompt.ts`. The Inbox never shows them raw: `LABEL` and `previewText` in `src/thread_view.ts` are
+  the display layer, and that is what was translated.
+- **Two regexes follow translated text and will break if the wording changes.** `quoteHtml` in `thread_view.ts`
+  strips the label prefix with `/^(?:Mandou|Compartilhou) u[mn]a? (.)/`, and `broadcastLine` in `admin_flows.ts`
+  strips a broadcast note's live count with `/\s*\([^)]*dentro da janela agora\)$/`, which has to match what
+  `stop()` in `broadcast.ts` writes.
+- **The shipped templates' keywords are Portuguese** (`GUIDE` → `GUIA` in `TEMPLATES`, `src/admin_flows.ts`), so
+  tests that DM a template-created automation send "guia".
+- **The AI's prompt is Portuguese too**, because prompt language drives reply language: `renderTranscript` and
+  `FOLLOW_UP_ASK` in `src/brain.ts` (roles are `ELA:` / `VOCÊ:`), the handoff transcript in `src/learn.ts`
+  (`ELA:` / `CLOSER:` / `DONO:`), the vision prompts in `src/media.ts`, and the Skool facts block in
+  `src/community.ts`. `src/prompt.ts` and `src/knowledge.ts` are the owner's own files and were left alone: they
+  still carry upstream's English `<<FILL>>` scaffolding and have to be written in Portuguese by hand.
+- **Still English, on purpose, and worth revisiting when the AI script is written:** the phrase lists that match the
+  bot's *own* wording, since they were written against upstream's English script — `KNOW` / `QUALIFY` / `PITCH` in
+  `src/moves.ts` (these drive the stage funnel on the AI page), `TEMPLATE` in `src/joins.ts`, and `ADDRESS` /
+  `LEAD_IN` / `TAIL` in `src/voice.ts` (which strip "bro"/"brother"). `TAP` in `src/joins.ts` already has Portuguese
+  alternatives because it matches what the *lead* types.
+- **`npm run update` will conflict**, since all of this edits tracked files. Follow the "When `npm run update`
+  refuses" section above: commit first, `git pull --no-rebase`, keep both sides.
+- Tests assert the visible strings, so a wording change usually means a matching edit in `test/`.
