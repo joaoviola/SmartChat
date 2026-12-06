@@ -10,9 +10,15 @@ import type { Env } from "./setter";
 export const MOVES = ["opener", "lead", "qualify", "pitch", "link_sent", "joined"] as const;
 export type Move = (typeof MOVES)[number];
 
-const KNOW = /what'?s ur (main )?biz|what do (u|you) do|whats ur page about|what u got going on|how'?s that (been )?going|hows that (been )?going|hows it goin|what got u (interested|curious)|what kinda (biz|business|work)/i;
-const QUALIFY = /mind if i ask|implementing ai|started (using|implementing) ai|using ai (in|for|at all)|main thing u'?d want|biggest bottleneck|biggest thing holding|what'?s holding u back/i;
-const PITCH = /open to joining|literally what i help (people|ppl) with|want the link\?|interested in joining|down to join/i;
+// Estas três procuram as frases do PRÓPRIO bot, então acompanham a redação de src/prompt.ts (passos 1-2, 3-6 e 7-8).
+// Mudou o roteiro, ajuste aqui: sem isso o funil da página da IA trava todo mundo em "opener". As variantes em
+// inglês continuam porque um histórico importado de antes da tradução ainda tem as mensagens antigas.
+const KNOW =
+  /qual (é|e) o seu neg(ó|o)cio|qual o seu neg(ó|o)cio|o que vc t(á|a) tocando|o que voc(ê|e) t(á|a) tocando|como isso t(á|a) indo|como (tá|ta|está|esta) indo|o que vc faz|o que voc(ê|e) faz|what'?s ur (main )?biz|what do (u|you) do|whats ur page about|what u got going on|how'?s that (been )?going|hows that (been )?going|hows it goin|what got u (interested|curious)|what kinda (biz|business|work)/i;
+const QUALIFY =
+  /posso te fazer umas perguntas|te apontar um caminho|maior gargalo|principal coisa que vc queria|principal coisa que voc(ê|e) queria|ja ta rodando|j(á|a) (tá|ta|est(á|a)) rodando|mind if i ask|implementing ai|started (using|implementing) ai|using ai (in|for|at all)|main thing u'?d want|biggest bottleneck|biggest thing holding|what'?s holding u back/i;
+const PITCH =
+  /toparia entrar|(é|e) exatamente isso que eu ajudo|quer o link\?|open to joining|literally what i help (people|ppl) with|want the link\?|interested in joining|down to join/i;
 
 // Walk the thread in order. Asking only counts once they answer with real words (not a button tap).
 export function furthestMove(thread: { role: string; text: string }[], joinedFromDms = false): Move {

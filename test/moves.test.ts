@@ -8,6 +8,29 @@ const L = (text: string) => ({ role: "lead", text });
 const B = (text: string) => ({ role: "bot", text });
 
 describe("furthest move from the thread", () => {
+  // O roteiro é português (src/prompt.ts): as frases que o funil procura mudaram junto, e estas travam isso.
+  // Se alguém reescrever um passo do roteiro sem ajustar KNOW / QUALIFY / PITCH, este teste cai.
+  it("reads the funnel from the Portuguese script's own wording", () => {
+    const conhecer = B("mas me conta, qual é o seu negócio e o que vc tá tocando agora?");
+    const responde = L("tenho uma clínica de estética");
+    expect(furthestMove([conhecer, responde])).toBe("lead");
+
+    const qualifica = B("posso te fazer umas perguntas? talvez eu consiga te apontar um caminho");
+    expect(furthestMove([conhecer, responde, qualifica, L("pode sim")])).toBe("qualify");
+
+    const gargalo = B("e qual o maior gargalo do seu negócio hoje?");
+    expect(furthestMove([gargalo, L("não dou conta do follow up")])).toBe("qualify");
+
+    const ponte = B("é exatamente isso que eu ajudo as pessoas a resolver");
+    const convite = B("vc toparia entrar?");
+    expect(furthestMove([gargalo, L("follow up"), ponte, convite])).toBe("pitch");
+
+    // O link só conta depois do pitch, como antes.
+    const link = B("fechou, link aqui, me avisa quando entrar https://www.skool.com/your-community");
+    expect(furthestMove([gargalo, L("follow up"), ponte, convite, link])).toBe("link_sent");
+    expect(furthestMove([conhecer, responde, link])).toBe("lead");
+  });
+
   it("a freebie link with no conversation is still just an opener", () => {
     expect(furthestMove([L("Send the Link! 🔗"), B("here's the FREE guide https://www.skool.com/your-community/about"), B("yoooo did you get a chance to check it out?")])).toBe("opener");
   });
