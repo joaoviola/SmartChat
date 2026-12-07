@@ -8,6 +8,7 @@ import { funnel, windowLeft } from "../src/dashboard";
 import * as db from "../src/db";
 import worker from "../src/index";
 import { BASE_URL } from "../src/links";
+import { namedLinks } from "../src/named_links";
 import { getConfig, withSettings } from "../src/settings";
 import { tick, type Env } from "../src/setter";
 import { meter } from "../src/usage";
@@ -162,6 +163,35 @@ describe("settings", () => {
     const sw = await worker.fetch(new Request("https://x/sw.js"), env, ctx);
     expect(sw.headers.get("Content-Type")).toContain("text/javascript");
     expect(await sw.text()).toContain("fetch");
+  });
+
+  // Form dentro de form é HTML inválido: o navegador descarta o de dentro, e o botão Adicionar acabava
+  // submetendo o formulário das Configurações. Foi exatamente esse o bug do cadastro de links.
+  it("keeps the named-links forms outside the settings form, so they actually submit", async () => {
+    const env = makeEnv();
+    const html = await (await worker.fetch(as("pw", "/admin/settings"), env, ctx)).text();
+    const abre = html.indexOf('<form id="set"');
+    const fecha = html.indexOf("</form>", abre);
+    expect(abre).toBeGreaterThan(-1);
+    expect(fecha).toBeGreaterThan(abre);
+    // A ação dos links tem que aparecer só DEPOIS do fechamento do formulário principal.
+    const dentro = html.slice(abre, fecha);
+    expect(dentro).not.toContain("/admin/settings/links");
+    expect(html.slice(fecha)).toContain('action="/admin/settings/links"');
+  });
+
+  it("adds and removes a named link through the form", async () => {
+    const env = makeEnv();
+    const send = (form: Record<string, string>) => worker.fetch(post("pw", "/admin/settings/links", form), env, ctx);
+
+    expect((await send({ name: "catalogo", url: "https://exemplo.com/c" })).status).toBe(303);
+    expect(await namedLinks(env.DB)).toEqual([{ name: "catalogo", url: "https://exemplo.com/c" }]);
+
+    await send({ name: "agenda", url: "https://exemplo.com/a" });
+    expect(await namedLinks(env.DB)).toHaveLength(2);
+
+    await send({ remove: "CATALOGO" }); // nome não diferencia maiúscula
+    expect(await namedLinks(env.DB)).toEqual([{ name: "agenda", url: "https://exemplo.com/a" }]);
   });
 
   it("accepts a logo uploaded as a file, and refuses one that is too big or the wrong type", async () => {

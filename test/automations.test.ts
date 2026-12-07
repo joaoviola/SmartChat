@@ -12,6 +12,7 @@ import * as db from "../src/db";
 import { ORIGIN, runDueFlows } from "../src/flows";
 import { graphStats, loadGraph, sanitize, validate, type Graph } from "../src/graph";
 import worker from "../src/index";
+import { saveNamedLinks } from "../src/named_links";
 import { hmacHex } from "../src/meta";
 import type { Env } from "../src/setter";
 
@@ -335,6 +336,20 @@ describe("the canvas: draft, publish, branching runs", () => {
     await post(env, dm("a", "guide pls", "111"));
     await post(env, dm("b", "guide pls", "222"));
     expect(sent().map(textOf)).toEqual([`here: ${LINK}`, "follow first!"]);
+  });
+
+  // Os links nomeados tem que chegar ao editor, senao as variaveis existem mas ninguem as encontra.
+  it("hands the named links to the editor so each one gets an insert button", async () => {
+    const env = await connected();
+    await saveNamedLinks(env.DB, [
+      { name: "catalogo", url: "https://exemplo.com/catalogo" },
+      { name: "agenda", url: "https://exemplo.com/agenda" },
+    ]);
+    const id = await newAutomation(env);
+    const html = await (await get(env, `/admin/flows/${id}`)).text();
+    expect(html).toContain('"name":"catalogo"');
+    expect(html).toContain('"short":"exemplo.com/catalogo"'); // sem https:// na previa
+    expect(html).toContain('"name":"agenda"');
   });
 
   // O cache de follow: só o "sim" fica guardado. Ver follows() em src/flows.ts.

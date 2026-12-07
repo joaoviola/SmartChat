@@ -9,6 +9,7 @@ import { esc, page, type Role } from "./admin";
 import type { Broadcast } from "./broadcast";
 import { NEXT_POST, type Trigger } from "./comments";
 import * as db from "./db";
+import { namedLinks } from "./named_links";
 import { EDITOR_CSS, EDITOR_JS } from "./flow_editor";
 import { saveIceBreakers, saveMenu, testCode } from "./flows";
 import { dmKeywordOwner, dmWords, editorGraph, graphStats, loadGraph, publish, sanitize, STAGES, triggerCfg, triggersOf, validate, type Graph, type Node } from "./graph";
@@ -639,6 +640,8 @@ async function editorPage(env: Env, who: Role, t: Trigger & { draft: string | nu
     hasDraft: Boolean(t.draft),
     ro: who !== "admin",
     link: env.SKOOL_LINK.replace(/^https?:\/\/(www\.)?/, ""),
+    // Seus links nomeados (Configurações → Seus links): viram botões de inserir e aparecem na prévia.
+    links: (await namedLinks(env.DB)).map((l) => ({ name: l.name, short: l.url.replace(/^https?:\/\/(www\.)?/, "") })),
     graph: await editorGraph(env.DB, t),
     // With unpublished changes waiting, the published view shows what's live, not the draft.
     published: t.draft ? await loadGraph(env.DB, t) : null,

@@ -524,10 +524,33 @@ function renderProblems() {
 // ---------- cards ----------
 function port(id, p) { return h("span", { class: "pt" + (edgeFrom(id, p) ? " on" : ""), "data-n": id, "data-p": p, title: RO ? null : "Arraste para o próximo passo" }); }
 function statsRow(items) { return h("div", { class: "stats" }, items.map(function (i) { return h("div", null, [String(i[0]), h("small", { text: i[1] })]); })); }
+function linkShort(name) {
+  var all = B.links || [], k = String(name).trim().replace(/\s+/g, " ").toLowerCase();
+  for (var i = 0; i < all.length; i++) if (all[i].name.trim().replace(/\s+/g, " ").toLowerCase() === k) return all[i].short;
+  return null; // nome que nao existe: mostra o marcador cru, para o erro aparecer antes de publicar
+}
+// Um botao por link: o principal (Configuracoes -> Seu link) e cada link nomeado (Seus links). Inserem o
+// marcador na posicao do cursor, para ninguem precisar decorar a sintaxe {{LINK:nome}}.
+function linkButtons(insert) {
+  var row = h("div", { class: "rw", style: "flex-wrap:wrap;gap:6px" }, []);
+  row.appendChild(h("button", { class: "lnk", title: B.link, onclick: function () { insert("{{SKOOL_LINK}}"); } }, "+ link principal"));
+  (B.links || []).forEach(function (l) {
+    row.appendChild(h("button", { class: "lnk", title: l.short, onclick: function () { insert("{{LINK:" + l.name + "}}"); } }, "+ " + l.name));
+  });
+  return row;
+}
 function richText(t) {
   if (!t) return h("span", { class: "ph", text: "Adicionar um texto" });
-  var parts = t.split("{{SKOOL_LINK}}"), out = [];
-  parts.forEach(function (p, i) { if (i) out.push(h("span", { class: "lk", text: B.link })); out.push(p); });
+  var out = [], rest = t, m;
+  // Quebra em {{SKOOL_LINK}} e {{LINK:nome}}, desenhando cada um como chip.
+  var re = /\{\{SKOOL_LINK\}\}|\{\{LINK:([^}]+)\}\}/;
+  while ((m = re.exec(rest))) {
+    if (m.index) out.push(rest.slice(0, m.index));
+    var short = m[1] === undefined ? B.link : linkShort(m[1]);
+    out.push(short ? h("span", { class: "lk", text: short }) : m[0]);
+    rest = rest.slice(m.index + m[0].length);
+  }
+  if (rest) out.push(rest);
   return out;
 }
 function chips(kw) {
@@ -1041,7 +1064,7 @@ function messageForm(n) {
     var g = h("div", { class: "grp" }, [
       h("div", { class: "rw" }, [lbl("Texto " + (i + 1), cnt), d.bubbles.length > 1 ? xBtn(function () { d.bubbles.splice(i, 1); }, "Remover este texto") : null]),
       ta,
-      RO ? null : h("button", { class: "lnk", onclick: function () { var p = ta.selectionStart || ta.value.length; b.text = b.text.slice(0, p) + "{{SKOOL_LINK}}" + b.text.slice(p); renderPanel(); changed(false); } }, "+ Skool link")
+      RO ? null : linkButtons(function (tag) { var p = ta.selectionStart || ta.value.length; b.text = b.text.slice(0, p) + tag + b.text.slice(p); renderPanel(); changed(false); })
     ]);
     b.buttons.forEach(function (x, j) {
       g.appendChild(h("div", { class: "rw" }, [
@@ -1049,7 +1072,7 @@ function messageForm(n) {
         pick(x.url === undefined ? "next" : "url", { next: "Próximo passo", url: "Abrir link" }, function (v) { if (v === "url") x.url = x.url || ""; else delete x.url; }),
         xBtn(function () { b.buttons.splice(j, 1); })
       ]));
-      if (x.url !== undefined) g.appendChild(inp(x.url, function (v) { x.url = v; }, { placeholder: "https://...  or {{SKOOL_LINK}}" }));
+      if (x.url !== undefined) g.appendChild(inp(x.url, function (v) { x.url = v; }, { placeholder: "https://...  ou {{SKOOL_LINK}} ou {{LINK:nome}}" }));
     });
     add(g, more("+ Add button", function () { b.buttons.push({ id: rid("b"), title: "", url: undefined }); }, b.buttons.length >= 3));
     out.push(g);

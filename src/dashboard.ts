@@ -633,12 +633,6 @@ ${sec(
   ),
 )}
 ${sec(
-  "link",
-  "Seus links",
-  "Cadastre quantos quiser e use {{LINK:nome}} nas automações e nas respostas da IA",
-  await namedLinksSection(env),
-)}
-${sec(
   "sparkles",
   "Sua marca",
   "O nome e o logo que aparecem no console, na tela de login e no ícone do app",
@@ -649,7 +643,13 @@ ${sec(
   <p class="hint">PNG quadrado de 512×512 funciona em tudo, inclusive como ícone do app no iPhone. Até 200 KB. O arquivo enviado tem prioridade sobre o campo acima.</p>
   <div class="opt" style="margin-top:4px"><div class="t">Prévia</div><span class="logo" style="width:32px;height:32px;display:grid;place-items:center;font-size:26px">${logoMark(c.brand_logo)}</span></div>`,
 )}
-</form>`,
+</form>
+${sec(
+  "link",
+  "Seus links",
+  "Cadastre quantos quiser e use {{LINK:nome}} nas automações e nas respostas da IA",
+  await namedLinksSection(env),
+)}`,
     "admin",
     env,
     { actions: `<button id="save" form="set">${saved ? "Saved" : "Save"}</button>` },
