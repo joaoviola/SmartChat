@@ -57,8 +57,13 @@ export async function findByIgId(apiKey: string, igId: string, name: string | nu
   return hit ? String(hit.id) : null;
 }
 
-export function fillLink(bubbles: string[], link: string): string[] {
-  return bubbles.map((b) => b.replaceAll("{{SKOOL_LINK}}", link));
+// {{SKOOL_LINK}} e o link principal; {{LINK:nome}} cada um dos links nomeados (src/named_links.ts). Um nome que
+// nao existe fica como esta, em vez de virar texto vazio: assim o erro aparece no teste da automacao, e nao numa
+// mensagem com um buraco no meio enviada para a pessoa.
+export function fillLink(bubbles: string[], link: string, named: Record<string, string> = {}): string[] {
+  return bubbles.map((b) =>
+    b.replaceAll("{{SKOOL_LINK}}", link).replace(/\{\{LINK:([^}]+)\}\}/g, (whole, name: string) => named[name.trim().replace(/\s+/g, " ").toLowerCase()] ?? whole),
+  );
 }
 
 export async function sendBubbles(apiKey: string, subscriberId: string, bubbles: string[]): Promise<void> {

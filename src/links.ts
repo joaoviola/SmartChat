@@ -2,6 +2,7 @@
 // against the lead and 302s to the real Skool link.
 
 import { fillLink } from "./manychat";
+import { mapFor } from "./named_links";
 import { getConfig } from "./settings";
 import type { Env } from "./setter";
 
@@ -68,9 +69,10 @@ export async function fillTracked(env: Env, subscriberId: string, bubbles: strin
     const guide = (id?: string) => (id ? live.find((m) => m.id === Number(id)) : own)?.urls.join("\n") ?? "";
     bubbles = bubbles.map((b) => b.replace(/\{\{GUIDE_LINK(?::(\d+))?\}\}/g, (_, id) => guide(id)).trim()).filter(Boolean);
   }
-  if (!bubbles.some((b) => b.includes("{{SKOOL_LINK}}"))) return bubbles;
+  if (!bubbles.some((b) => b.includes("{{SKOOL_LINK}}") || b.includes("{{LINK:"))) return bubbles;
   const c = await getConfig(env);
-  return fillLink(bubbles, c.track_links ? await trackedLink(env.DB, subscriberId, c.skool_link, now) : c.skool_link);
+  const named = await mapFor(env.DB);
+  return fillLink(bubbles, c.track_links ? await trackedLink(env.DB, subscriberId, c.skool_link, now) : c.skool_link, named);
 }
 
 export async function handleClick(req: Request, env: Env, code: string, now: number): Promise<Response> {

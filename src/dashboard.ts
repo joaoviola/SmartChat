@@ -16,6 +16,7 @@ import { midKey, react } from "./meta";
 import { flowChart } from "./flowchart";
 import { waitingLeads } from "./health";
 import { aiBlocker } from "./ready";
+import { namedLinks, sameName, saveNamedLinks } from "./named_links";
 import { saveAnswers, script as trainedScript, slots, answers as trainAnswers } from "./training";
 import { getConfig, saveConfig } from "./settings";
 import { ping } from "./live";
@@ -632,6 +633,12 @@ ${sec(
   ),
 )}
 ${sec(
+  "link",
+  "Seus links",
+  "Cadastre quantos quiser e use {{LINK:nome}} nas automações e nas respostas da IA",
+  await namedLinksSection(env),
+)}
+${sec(
   "sparkles",
   "Sua marca",
   "O nome e o logo que aparecem no console, na tela de login e no ícone do app",
@@ -773,6 +780,21 @@ ${x.long ? `<textarea name="${x.key}" rows="4" style="width:100%">${v}</textarea
   );
 }
 
+
+// Seus links: vários links nomeados, usados como {{LINK:nome}}. Cada linha é um formulário próprio, do mesmo jeito
+// que Amigos e família faz, para remover um não exigir reenviar a lista inteira.
+async function namedLinksSection(env: Env): Promise<string> {
+  const links = await namedLinks(env.DB);
+  const row = (l: { name: string; url: string }) =>
+    `<div class="opt"><div><div class="t">{{LINK:${esc(l.name)}}}</div><div class="d">${esc(l.url)}</div></div>
+<form method="post" action="/admin/settings/links"><input type="hidden" name="remove" value="${esc(l.name)}"><button class="ghost" style="margin:0">Remover</button></form></div>`;
+  return `${links.map(row).join("") || '<p class="hint">Nenhum link ainda. O {{SKOOL_LINK}} principal continua funcionando normalmente.</p>'}
+<form method="post" action="/admin/settings/links" class="opt" style="gap:8px">
+<input name="name" placeholder="nome (ex.: catalogo)" maxlength="40" required style="margin:0">
+<input name="url" type="url" placeholder="https://..." maxlength="500" required style="margin:0">
+<button style="margin:0">Adicionar</button></form>`;
+}
+
 const scriptText = async (env: Env) => {
   const t = await trainedScript(env.DB);
   return t.prompt + t.knowledge;
@@ -834,6 +856,15 @@ export async function consoleRoute(env: Env, req: Request, pathname: string, who
     if (!c.autopilot && aiBlocker(env, await scriptText(env))) return Response.redirect(new URL("/admin/ai", req.url).toString(), 303); // the page says what's missing
     await saveConfig(env.DB, { ...c, autopilot: !c.autopilot });
     return Response.redirect(new URL(req.headers.get("Referer") ?? "/admin/ai", req.url).toString(), 303);
+  }
+  if (pathname === "/admin/settings/links" && req.method === "POST") {
+    if (who !== "admin") return forbidden;
+    const f = await req.formData();
+    const cur = await namedLinks(env.DB);
+    const remove = String(f.get("remove") ?? "").trim();
+    const next = remove ? cur.filter((l) => !sameName(l.name, remove)) : [...cur, { name: String(f.get("name") ?? ""), url: String(f.get("url") ?? "") }];
+    await saveNamedLinks(env.DB, next);
+    return to("/admin/settings?saved=1");
   }
   if (pathname === "/admin/ai/treinar") {
     if (who !== "admin") return forbidden;

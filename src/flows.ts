@@ -12,6 +12,7 @@ import * as db from "./db";
 import { DB_BLIP, logError } from "./health";
 import { findByName, loadGraph, moreOf, publish, triggersOf, type ActionItem, type Bubble, type Graph, type MessageData, type Node, type QuickReply, type Rule, type Variant } from "./graph";
 import { fillLink } from "./manychat";
+import { mapFor } from "./named_links";
 import { fetchProfile, graph, messagingOf, metaHeld, metaHeldUntil, midKey, RATE_LIMITED, senderAction, subscribe, type MetaEvent, type Routed } from "./meta";
 import { pace, type Env } from "./setter";
 
@@ -150,14 +151,15 @@ export function buildMessage(
   qrs: QuickReply[],
   sendId: number,
   link: string,
+  named: Record<string, string> = {},
 ): { message: object; text: string; url: string | null; urls: Record<string, string> } {
-  const [text] = fillLink([b.text], link);
+  const [text] = fillLink([b.text], link, named);
   const buttons: object[] = [];
   const labels: string[] = [];
   const urls: Record<string, string> = {};
   for (const x of b.buttons) {
     if (x.url !== undefined) {
-      const url = fillLink([x.url], link)[0];
+      const url = fillLink([x.url], link, named)[0];
       urls[x.id] = url;
       buttons.push({ type: "web_url", url: `${ORIGIN}/f/${sendId}/${x.id}`, title: x.title });
       labels.push(`${x.title} (${url})`);
@@ -213,7 +215,8 @@ export async function sendFlowMessage(
     .bind(triggerId, nodeId, part, leadId, now)
     .first<{ id: number }>();
   const sendId = row!.id;
-  const built = buildMessage(b, qrs, sendId, env.SKOOL_LINK);
+  const links = await mapFor(env.DB);
+  const built = buildMessage(b, qrs, sendId, env.SKOOL_LINK, links);
   const fail = (e: unknown) => env.DB.prepare(`UPDATE flow_sends SET status = 'failed', error = ?2 WHERE id = ?1`).bind(sendId, String(e)).run();
   let res: { recipient_id?: string; message_id: string };
   let text = built.text;
