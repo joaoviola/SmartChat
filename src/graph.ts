@@ -8,7 +8,7 @@
 import type { Trigger } from "./comments";
 
 export type Source = Trigger["source"];
-export type Kind = "trigger" | "message" | "delay" | "condition" | "action" | "randomizer";
+export type Kind = "trigger" | "message" | "delay" | "condition" | "action" | "randomizer" | "image";
 
 export interface Button {
   id: string;
@@ -26,6 +26,18 @@ export interface QuickReply {
 export interface MessageData {
   bubbles: Bubble[];
   quick_replies: QuickReply[]; // under the last bubble
+}
+// Imagem e carrossel. Um cartão = uma imagem; vários = o carrossel que a Send API do Instagram chama de
+// generic template. url é sempre https: ou o /m/<chave> do nosso R2, ou um endereço colado pelo dono.
+export interface ImageCard {
+  id: string;
+  url: string;
+  title: string;
+  subtitle: string;
+  button?: Button; // opcional; sem url vira porta de saída, como no botão de mensagem
+}
+export interface ImageData {
+  cards: ImageCard[];
 }
 export interface Rule {
   field: "tag" | "stage" | "keyword" | "follows" | "paused";
@@ -151,6 +163,10 @@ export function ports(n: Node): string[] {
       const d = n.data as MessageData;
       return ["next", ...d.bubbles.flatMap((b) => b.buttons.filter((x) => x.url === undefined).map((x) => x.id)), ...d.quick_replies.map((q) => q.id)];
     }
+    case "image": {
+      const d = n.data as ImageData;
+      return ["next", ...d.cards.filter((c) => c.button && c.button.url === undefined).map((c) => c.button!.id)];
+    }
     case "condition":
       return ["yes", "no"];
     case "randomizer":
@@ -247,6 +263,18 @@ export function validate(g: Graph): string[] {
       }
     });
     if (d.quick_replies.some((q) => !q.title.trim())) out.push(`${name}: toda resposta rápida precisa de um título.`);
+  }
+  for (const node of g.nodes.filter((x) => x.kind === "image")) {
+    const d = node.data as ImageData;
+    const name = "Imagem";
+    if (!d.cards.length) out.push(`${name}: adicione pelo menos uma imagem.`);
+    if (d.cards.length > 10) out.push(`${name}: o Instagram mostra no máximo 10 cartões no carrossel.`);
+    for (const c of d.cards) {
+      if (!/^https:\/\/\S+$/i.test(c.url.trim())) out.push(`${name}: envie um arquivo ou cole um endereço https de imagem em cada cartão.`);
+      if (c.button && !c.button.title.trim()) out.push(`${name}: todo botão precisa de um título.`);
+      if (c.button && c.button.url !== undefined && !c.button.url) out.push(`${name}: o botão de link "${c.button.title}" precisa de uma URL.`);
+      if (d.cards.length > 1 && !c.title.trim()) out.push(`${name}: no carrossel, cada cartão precisa de um título.`);
+    }
   }
   for (const node of g.nodes) {
     if (node.kind === "randomizer" && (node.data.variants as Variant[]).reduce((s, v) => s + v.weight, 0) <= 0) out.push("Sorteio: a divisão precisa de um peso acima de 0.");

@@ -211,6 +211,7 @@ var ICONS = {
 };
 var KINDS = {
   message: { t: "Enviar Mensagem", d: "Texto, botões e respostas rápidas", ic: "ig" },
+  image: { t: "Imagem ou Carrossel", d: "Uma imagem, ou várias para deslizar", ic: "ig" },
   delay: { t: "Atraso Inteligente", d: "Espera e continua", ic: "clock" },
   condition: { t: "Condição", d: "Divide por etiqueta, estágio, palavra-chave, seguir", ic: "split" },
   action: { t: "Ações", d: "Etiqueta, estágio, pausa, repasse para a IA", ic: "bolt" },
@@ -531,6 +532,60 @@ function linkShort(name) {
 }
 // Um botao por link: o principal (Configuracoes -> Seu link) e cada link nomeado (Seus links). Inserem o
 // marcador na posicao do cursor, para ninguem precisar decorar a sintaxe {{LINK:nome}}.
+// Imagem ou carrossel. Cada cartao aceita um arquivo (ate 5 MB, enviado para /admin/media) ou um endereco colado.
+// Imagem nao leva destino de clique: quem leva link e o botao, que e opcional.
+function imageForm(n) {
+  var d = n.data, out = [];
+  if (!d.cards) d.cards = [];
+  d.cards.forEach(function (c, i) {
+    var g = h("div", { class: "grp" }, []);
+    g.appendChild(h("div", { class: "rw" }, [lbl(d.cards.length > 1 ? "Cartao " + (i + 1) : "Imagem"),
+      RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
+    if (c.url) g.appendChild(h("img", { src: c.url, alt: "", style: "width:100%;max-height:160px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px" }));
+    if (!RO) {
+      var status = h("p", { class: "hint", text: "" });
+      var file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
+      file.onchange = function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        if (f.size > 5 * 1024 * 1024) { status.textContent = "Essa imagem tem " + (f.size / 1048576).toFixed(1) + " MB e o limite e 5 MB."; return; }
+        status.textContent = "Enviando...";
+        var fd = new FormData();
+        fd.append("file", f);
+        fetch("/admin/media", { method: "POST", body: fd })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j.ok) { status.textContent = j.why || "Nao deu para enviar."; return; }
+            c.url = j.url; status.textContent = ""; renderPanel(); changed(true);
+          })
+          .catch(function () { status.textContent = "Nao deu para enviar. Tente de novo."; });
+      };
+      g.appendChild(file);
+      g.appendChild(status);
+      g.appendChild(lbl("Ou cole o endereco de uma imagem"));
+      g.appendChild(inp(c.url, function (v) { c.url = v; }, { placeholder: "https://...png" }));
+    }
+    g.appendChild(lbl(d.cards.length > 1 ? "Titulo (obrigatorio no carrossel)" : "Titulo (opcional)"));
+    g.appendChild(inp(c.title, function (v) { c.title = v; }, { maxlength: 80, placeholder: "Ex.: Plano mensal" }));
+    g.appendChild(lbl("Descricao (opcional)"));
+    g.appendChild(inp(c.subtitle, function (v) { c.subtitle = v; }, { maxlength: 80, placeholder: "Ex.: a partir de R$ 197" }));
+    if (c.button) {
+      g.appendChild(h("div", { class: "rw" }, [
+        inp(c.button.title, function (v) { c.button.title = v; }, { maxlength: 20, placeholder: "Titulo do botao" }),
+        pick(c.button.url === undefined ? "next" : "url", { next: "Proximo passo", url: "Abrir link" }, function (v) { if (v === "url") c.button.url = c.button.url || ""; else delete c.button.url; }),
+        RO ? null : xBtn(function () { delete c.button; })
+      ]));
+      if (c.button.url !== undefined) g.appendChild(inp(c.button.url, function (v) { c.button.url = v; }, { placeholder: "https://...  ou {{SKOOL_LINK}} ou {{LINK:nome}}" }));
+    } else if (!RO) {
+      g.appendChild(more("+ Adicionar botao", function () { c.button = { id: rid("b"), title: "", url: undefined }; }));
+    }
+    out.push(g);
+  });
+  if (!RO) out.push(more("+ Adicionar cartao (vira carrossel)", function () { d.cards.push({ id: rid("c"), url: "", title: "", subtitle: "" }); }, d.cards.length >= 10));
+  out.push(h("p", { class: "hint", text: "Uma imagem sozinha vai como imagem simples, sem link ao clicar. Dois ou mais cartoes viram carrossel, que a pessoa desliza de lado. Ate 10." }));
+  return out;
+}
+
 function linkButtons(insert) {
   var row = h("div", { class: "rw", style: "flex-wrap:wrap;gap:6px" }, []);
   row.appendChild(h("button", { class: "lnk", title: B.link, onclick: function () { insert("{{SKOOL_LINK}}"); } }, "+ link principal"));
@@ -592,6 +647,18 @@ function card(n) {
       }))));
     });
     d.quick_replies.forEach(function (q) { body.push(h("div", { class: "qr" }, [q.title || "Resposta rápida", sent ? h("small", { text: pct(ports[q.id] || 0, sent) }) : null, port(n.id, q.id)])); });
+    foot = nextRow(n);
+  } else if (n.kind === "image") {
+    body.push(statsRow([[fmt(sent), "Sent"], [pct(st.clicked || 0, sent), "Clicaram"]]));
+    (d.cards || []).forEach(function (c) {
+      var thumb = c.url ? h("img", { src: c.url, alt: "", style: "width:100%;max-height:120px;object-fit:cover;border-radius:6px;display:block" })
+                        : h("div", { class: "ph", text: "Escolha uma imagem" });
+      body.push(h("div", { class: "bb" }, [thumb,
+        c.title ? h("div", { class: "tx", text: c.title }) : null,
+        c.subtitle ? h("div", { class: "ln" }, h("small", { text: c.subtitle })) : null,
+        c.button && c.button.title ? h("div", { class: "bt" }, [c.button.title, c.button.url !== undefined ? h("span", { icon: "link" }) : null, c.button.url === undefined ? port(n.id, c.button.id) : null]) : null]));
+    });
+    if ((d.cards || []).length > 1) body.push(h("div", { class: "ln" }, h("small", { text: d.cards.length + " cartões, a pessoa desliza de lado" })));
     foot = nextRow(n);
   } else if (n.kind === "delay") {
     body.push(statsRow([[fmt((st.waiting || 0) + (st.passed || 0)), "Geral"], [fmt(st.waiting), "Esperando"], [fmt(st.passed), "Passaram"]]));
@@ -918,6 +985,7 @@ function openPicker(cx, cy, at, link) {
 function blank(kind) {
   switch (kind) {
     case "message": return { bubbles: [{ text: "", buttons: [] }], quick_replies: [] };
+    case "image": return { cards: [{ id: rid("c"), url: "", title: "", subtitle: "" }] };
     case "delay": return { seconds: 3600 };
     case "condition": return { match: "all", rules: [{ field: "tag", op: "is", value: "" }] };
     case "action": return { actions: [{ type: "add_tag", value: "" }] };
@@ -1133,7 +1201,7 @@ function renderPanel() {
   panel.innerHTML = "";
   if (!n) return;
   var k = n.kind === "trigger" ? { t: "Quando…", ic: "bolt" } : KINDS[n.kind];
-  var body = n.kind === "trigger" ? triggerForm() : n.kind === "message" ? messageForm(n) : n.kind === "delay" ? delayForm(n) : n.kind === "condition" ? conditionForm(n) : n.kind === "action" ? actionForm(n) : randomizerForm(n);
+  var body = n.kind === "trigger" ? triggerForm() : n.kind === "message" ? messageForm(n) : n.kind === "image" ? imageForm(n) : n.kind === "delay" ? delayForm(n) : n.kind === "condition" ? conditionForm(n) : n.kind === "action" ? actionForm(n) : randomizerForm(n);
   add(panel, [
     h("div", { class: "ph" }, [h("span", { class: "ic", icon: k.ic }), k.t, h("button", { class: "x", title: "Fechar", onclick: function () { select(null); } }, "×")]),
     h("div", { class: "pb" }, body),

@@ -10,7 +10,7 @@ import { markOutgoing } from "./autonomy";
 import { isJust, matches, type Trigger } from "./comments";
 import * as db from "./db";
 import { DB_BLIP, logError } from "./health";
-import { findByName, loadGraph, moreOf, publish, triggersOf, type ActionItem, type Bubble, type Graph, type MessageData, type Node, type QuickReply, type Rule, type Variant } from "./graph";
+import { findByName, loadGraph, moreOf, publish, triggersOf, type ActionItem, type Bubble, type Graph, type ImageData, type MessageData, type Node, type QuickReply, type Rule, type Variant } from "./graph";
 import { fillLink } from "./manychat";
 import { mapFor } from "./named_links";
 import { fetchProfile, graph, messagingOf, metaHeld, metaHeldUntil, midKey, RATE_LIMITED, senderAction, subscribe, type MetaEvent, type Routed } from "./meta";
@@ -146,6 +146,36 @@ export async function handleRead(d: D1Database, r: Read): Promise<void> {
 // Payloads: b:<send>:<button> = next-step button, q:<send>:<quick reply> = quick reply, go:<automation> = ice
 // breaker / menu item. With a button the bubble is a button template (max 3 buttons; quick replies ride along as
 // postback buttons); otherwise quick replies hang under the text.
+// Imagem e carrossel. Um cartão vira anexo de imagem puro — e anexo de imagem não tem destino de clique, que é
+// exatamente o "só exibir" pedido. Vários viram o generic template, o carrossel que o app do Instagram desenha.
+// Os botões seguem a mesma regra da mensagem: com url vai pelo nosso /f/<envio>/<botão> para contar o clique, sem
+// url vira postback e continua o fluxo.
+export function buildImage(d: ImageData, sendId: number, link: string, named: Record<string, string> = {}): { message: object; text: string } {
+  const cards = d.cards.filter((c) => c.url.trim());
+  const fill = (v: string) => fillLink([v], link, named)[0];
+  if (!cards.length) return { message: { text: "" }, text: "" };
+  if (cards.length === 1 && !cards[0].button && !cards[0].title.trim()) {
+    return { message: { attachment: { type: "image", payload: { url: fill(cards[0].url) } } }, text: "[image]" };
+  }
+  const elements = cards.slice(0, 10).map((c) => {
+    const el: Record<string, unknown> = { image_url: fill(c.url), title: c.title.trim() || " " };
+    if (c.subtitle.trim()) el.subtitle = c.subtitle.trim();
+    if (c.button?.title.trim()) {
+      el.buttons = [
+        c.button.url !== undefined
+          ? { type: "web_url", url: `${ORIGIN}/f/${sendId}/${c.button.id}`, title: c.button.title }
+          : { type: "postback", title: c.button.title, payload: `b:${sendId}:${c.button.id}` },
+      ];
+    }
+    return el;
+  });
+  const titles = cards.map((c) => c.title.trim()).filter(Boolean);
+  return {
+    message: { attachment: { type: "template", payload: { template_type: "generic", elements } } },
+    text: titles.length ? `[image] ${titles.join(" | ")}` : "[image]",
+  };
+}
+
 export function buildMessage(
   b: Bubble,
   qrs: QuickReply[],
@@ -353,12 +383,53 @@ async function check(run: Run, r: Rule): Promise<boolean> {
 const hit = (run: Run, node: string, port: string) =>
   run.env.DB.prepare(`INSERT INTO flow_hits (trigger_id, node_id, subscriber_id, port, created_at) VALUES (?1, ?2, ?3, ?4, ?5)`).bind(run.t.id, node, run.lead, port, run.now).run();
 
+// Envia um cartão ou o carrossel. Registra em flow_sends como a mensagem, para os botões contarem clique e o
+// echo não ser confundido com o dono respondendo à mão.
+async function sendFlowImage(
+  env: FlowEnv,
+  token: string,
+  recipient: Recipient,
+  leadId: string,
+  triggerId: number,
+  nodeId: string,
+  d: ImageData,
+  now: number,
+): Promise<Sent> {
+  const row = await env.DB.prepare(`INSERT INTO flow_sends (trigger_id, node_id, part, subscriber_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id`)
+    .bind(triggerId, nodeId, 0, leadId, now)
+    .first<{ id: number }>();
+  const sendId = row!.id;
+  const built = buildImage(d, sendId, env.SKOOL_LINK, await mapFor(env.DB));
+  await markOutgoing(env.DB, leadId, ["[template]"], now);
+  try {
+    const res = await post(token, recipient, built.message);
+    await env.DB.prepare(`UPDATE flow_sends SET status = 'sent', mid = ?2 WHERE id = ?1`).bind(sendId, res.message_id).run();
+    return { mid: res.message_id, text: built.text, lead_id: leadId };
+  } catch (e) {
+    await env.DB.prepare(`UPDATE flow_sends SET status = 'failed', error = ?2 WHERE id = ?1`).bind(sendId, String(e)).run();
+    throw e;
+  }
+}
+
 // One node. Returns the next node to run, or null when the run stops here (end, waiting on a tap or the cron).
 async function step(run: Run, n: Node): Promise<string | null> {
   const d = run.env.DB;
   switch (n.kind) {
     case "trigger":
       return target(run.g, n.id, "next");
+    case "image": {
+      const img = n.data as ImageData;
+      if (!img.cards.some((c) => c.url.trim())) return target(run.g, n.id, "next");
+      // Mesmas regras da mensagem: resposta privada a comentário é uma só, e fora da janela de 24h nada sai.
+      if (run.comment !== null) {
+        if (run.first) return null;
+        run.first = await sendFlowImage(run.env, run.token, { comment_id: run.comment }, run.lead, run.t.id, n.id, img, run.now);
+        return null;
+      }
+      if (!inWindow(await db.getLead(d, run.lead), run.now)) return null;
+      await sendFlowImage(run.env, run.token, { id: run.lead }, run.lead, run.t.id, n.id, img, run.now);
+      return target(run.g, n.id, "next");
+    }
     case "message": {
       const m = n.data as MessageData;
       const bubbles = m.bubbles.filter((b) => b.text.trim());
