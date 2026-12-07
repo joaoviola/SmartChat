@@ -17,6 +17,7 @@ import { authorizeUrl, exchangeCode, exchangeUnified, graph, graphUnheld, fetchP
 import { applyUpdate, mediaRoute, saveParts, saveReplyTo } from "./attachments";
 import { legalPage } from "./pages";
 import { saveProfile } from "./profiles";
+import { serveImage } from "./media_store";
 import { brandOf, withSettings } from "./settings";
 import { FAVICON, FAVICON_SVG, isImageLogo, logoMime, svgFor } from "./theme";
 import { syncJoins } from "./joins";
@@ -335,6 +336,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === "/sw.js") {
       return new Response('self.addEventListener("fetch", function () {});', { headers: { "Content-Type": "text/javascript", "Cache-Control": "no-cache" } });
     }
+    // As imagens das automações. Pública de propósito: quem busca este endereço é a Meta, para entregar a imagem
+    // na DM da pessoa, e ela não manda cookie nenhum.
+    if (pathname.startsWith("/m/")) return serveImage(env.MEDIA, pathname.slice(3));
     if (pathname === "/favicon.ico") return new Response(FAVICON_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
     if (pathname === "/privacy" || pathname === "/terms" || pathname === "/data-deletion") return legalPage(pathname);
 

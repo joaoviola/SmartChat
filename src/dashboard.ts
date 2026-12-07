@@ -16,6 +16,7 @@ import { midKey, react } from "./meta";
 import { flowChart } from "./flowchart";
 import { waitingLeads } from "./health";
 import { aiBlocker } from "./ready";
+import { putImage } from "./media_store";
 import { namedLinks, sameName, saveNamedLinks } from "./named_links";
 import { saveAnswers, script as trainedScript, slots, answers as trainAnswers } from "./training";
 import { getConfig, saveConfig } from "./settings";
@@ -856,6 +857,14 @@ export async function consoleRoute(env: Env, req: Request, pathname: string, who
     if (!c.autopilot && aiBlocker(env, await scriptText(env))) return Response.redirect(new URL("/admin/ai", req.url).toString(), 303); // the page says what's missing
     await saveConfig(env.DB, { ...c, autopilot: !c.autopilot });
     return Response.redirect(new URL(req.headers.get("Referer") ?? "/admin/ai", req.url).toString(), 303);
+  }
+  // Upload de imagem do editor de automações. Responde JSON porque quem chama é o canvas, não um formulário.
+  if (pathname === "/admin/media" && req.method === "POST") {
+    if (who !== "admin") return forbidden;
+    const f = (await req.formData()).get("file");
+    if (!(f instanceof File)) return Response.json({ ok: false, why: "Nenhum arquivo enviado." }, { status: 400 });
+    const r = await putImage(env.MEDIA, f, new URL(req.url).origin);
+    return Response.json(r, { status: r.ok ? 200 : 400 });
   }
   if (pathname === "/admin/settings/links" && req.method === "POST") {
     if (who !== "admin") return forbidden;
