@@ -219,6 +219,12 @@ function build(c) {
     .replace('"name": "fewchat"', `"name": ${ts(name)}${c.cloudflare_account_id ? `,\n  "account_id": ${ts(c.cloudflare_account_id)}` : ""}`)
     .replace('"database_name": "fewchat"', `"database_name": ${ts(name)}`)
     .replaceAll('"queue": "fewchat-send"', `"queue": ${ts(`${name}-send`)}`);
+  // A linha do marcador sai sempre: com bucket vira o binding, sem bucket some. Tem que casar CRLF tambem,
+  // senao sobra um REPLACE_ no arquivo e tanto o check quanto o deploy passam a recusar a instalacao.
+  w = w.replace(
+    /[ \t]*\/\/ REPLACE_R2_BINDING\r?\n/,
+    c.media_bucket ? `  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": ${ts(c.media_bucket)} }],\n` : "",
+  );
   if (c.database_id) w = w.replace("REPLACE_D1_DATABASE_ID", c.database_id);
   if (c.instagram_app_id) w = w.replace("REPLACE_INSTAGRAM_APP_ID", c.instagram_app_id);
   if (c.login === "unified") w = w.replace('"META_LOGIN_CONFIG_ID": ""', `"META_LOGIN_CONFIG_ID": ${ts(c.login_config_id || "REPLACE_LOGIN_CONFIG_ID")}`);
@@ -362,6 +368,26 @@ function ensureQueue(c) {
     `      ${reason(r.out)}`,
     "If it says queues aren't on your plan: open dash.cloudflare.com → Workers & Pages → Plans, switch to Workers Paid ($5 a month), then run `npm run setup` again.",
   ]);
+}
+
+// O bucket das imagens das automações. Diferente do banco e da fila, este é opcional: se o R2 não estiver ligado
+// na conta, o setup avisa e segue sem ele — o binding só entra no wrangler.jsonc quando o bucket existe de verdade,
+// então um Worker sem bucket sobe exatamente como antes.
+function ensureBucket(c) {
+  if (LOCAL) return;
+  const name = `${c.worker_name}-media`;
+  const r = wrangler(["r2", "bucket", "create", name]);
+  if (r.ok || /already (exists|owned)|10004/i.test(r.out)) {
+    c.media_bucket = name;
+    saveConfig(c);
+    build(c);
+    return ok(r.ok ? `Created the image bucket "${name}"` : `Image bucket "${name}" is there`);
+  }
+  delete c.media_bucket;
+  saveConfig(c);
+  build(c);
+  warn(`R2 isn't on for this account, so automation images can't be uploaded (${reason(r.out)}).`);
+  info("Turn it on once at dash.cloudflare.com → R2 (10 GB a month free), then run `npm run setup` again. Pasting an image URL works without it.");
 }
 
 // One SQL statement against the database, as rows. Never printed.
@@ -753,11 +779,12 @@ async function setup() {
     ]);
   }
 
-  step("Database and send queue", "The database keeps your conversations and automations. The queue sends messages in order.");
+  step("Database, queue and images", "The database keeps your conversations and automations. The queue sends messages in order, and the bucket holds the images your automations send.");
   ensureDatabase(c);
   saveConfig(c);
   build(c);
   ensureQueue(c);
+  ensureBucket(c);
   migrate(c);
 
   step("Passwords and keys", "Made on this computer, saved in .env, and stored encrypted in your Worker.");

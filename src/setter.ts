@@ -25,6 +25,9 @@ export interface Env {
   ADMIN_PASSWORD: string;
   REVIEW_PASSWORD: string; // Meta App Review login: sees and answers SETTERTEST threads only
   SKOOL_LINK: string;
+  // Bucket das imagens das automações. Opcional de propósito: sem R2 ligado na conta o binding não entra no
+  // wrangler.jsonc, o Worker sobe igual, e só o upload fica indisponível (colar a URL continua valendo).
+  MEDIA?: R2Bucket;
   AUTOPILOT: string;
   REPLY_DELAY_MIN_S: string;
   REPLY_DELAY_MAX_S: string;
