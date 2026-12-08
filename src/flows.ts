@@ -170,8 +170,10 @@ export function buildImage(d: ImageData, sendId: number, link: string, named: Re
     return el;
   });
   const titles = cards.map((c) => c.title.trim()).filter(Boolean);
+  // image_aspect_ratio "square" = 1:1, o formato do feed do Instagram. Sem isso o generic template desenha em
+  // 1.91:1 (horizontal) e corta o topo e a base de uma arte quadrada. Mande 1080x1080.
   return {
-    message: { attachment: { type: "template", payload: { template_type: "generic", elements } } },
+    message: { attachment: { type: "template", payload: { template_type: "generic", image_aspect_ratio: "square", elements } } },
     text: titles.length ? `[image] ${titles.join(" | ")}` : "[image]",
   };
 }

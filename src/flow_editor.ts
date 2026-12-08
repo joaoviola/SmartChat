@@ -541,7 +541,7 @@ function imageForm(n) {
     var g = h("div", { class: "grp" }, []);
     g.appendChild(h("div", { class: "rw" }, [lbl(d.cards.length > 1 ? "Cartao " + (i + 1) : "Imagem"),
       RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
-    if (c.url) g.appendChild(h("img", { src: c.url, alt: "", style: "width:100%;max-height:160px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px" }));
+    if (c.url) g.appendChild(h("img", { src: c.url, alt: "", style: "width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px" }));
     if (!RO) {
       var status = h("p", { class: "hint", text: "" });
       var file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
@@ -582,7 +582,7 @@ function imageForm(n) {
     out.push(g);
   });
   if (!RO) out.push(more("+ Adicionar cartao (vira carrossel)", function () { d.cards.push({ id: rid("c"), url: "", title: "", subtitle: "" }); }, d.cards.length >= 10));
-  out.push(h("p", { class: "hint", text: "Uma imagem sozinha vai como imagem simples, sem link ao clicar. Dois ou mais cartoes viram carrossel, que a pessoa desliza de lado. Ate 10." }));
+  out.push(h("p", { class: "hint", text: "Use 1080x1080 (quadrado, como o feed do Instagram): o carrossel desenha em 1:1 e corta o que fugir disso. Uma imagem sozinha vai como imagem simples, sem link ao clicar. Dois ou mais cartoes viram carrossel. Ate 10." }));
   return out;
 }
 
@@ -651,7 +651,7 @@ function card(n) {
   } else if (n.kind === "image") {
     body.push(statsRow([[fmt(sent), "Sent"], [pct(st.clicked || 0, sent), "Clicaram"]]));
     (d.cards || []).forEach(function (c) {
-      var thumb = c.url ? h("img", { src: c.url, alt: "", style: "width:100%;max-height:120px;object-fit:cover;border-radius:6px;display:block" })
+      var thumb = c.url ? h("img", { src: c.url, alt: "", style: "width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;display:block" })
                         : h("div", { class: "ph", text: "Escolha uma imagem" });
       body.push(h("div", { class: "bb" }, [thumb,
         c.title ? h("div", { class: "tx", text: c.title }) : null,

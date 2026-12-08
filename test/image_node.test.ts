@@ -34,6 +34,8 @@ describe("nó de imagem", () => {
     const { message } = buildImage(data(card({ title: "Plano" }), card({ id: "c2", title: "Anual" })), 1, "https://link.dev");
     const p = (message as { attachment: { payload: { template_type: string; elements: { title: string }[] } } }).attachment.payload;
     expect(p.template_type).toBe("generic");
+    // 1:1, o formato do feed. Sem isso a Meta desenha 1.91:1 e corta o topo e a base de uma arte quadrada.
+    expect((p as unknown as { image_aspect_ratio: string }).image_aspect_ratio).toBe("square");
     expect(p.elements.map((e) => e.title)).toEqual(["Plano", "Anual"]);
   });
 
