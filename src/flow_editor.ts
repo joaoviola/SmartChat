@@ -127,7 +127,9 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
 .fe-pan .cd.drag{opacity:.4}.fe-pan .cd.over{border-color:var(--ink)}
 .fe-pan .cd .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:grab;color:var(--mut);font-size:12px}
 .nd .cd img,.fe-pan .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
-.nd .cd .cx{padding:8px 10px}
+.nd .cd .cx{padding:12px 12px 10px}
+.nd .cd .cx .tx{margin:0 0 2px;font-weight:600}
+.nd .cd .cx .ln{margin:0}
 .nd .tx{white-space:pre-wrap;word-break:break-word;max-height:126px;overflow:hidden}.nd .tx .lk{color:var(--pri)}
 .nd .ph{color:var(--mut)}
 .nd .bt{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--elev);border-radius:10px;margin:7px 0 0;padding:7px 10px;font-weight:600}
@@ -572,7 +574,7 @@ function imageForm(n) {
       cd.ondrop = function (e) { e.preventDefault(); cd.classList.remove("over"); move(from, i); };
     }
     cd.appendChild(h("div", { class: "rw" }, [hd, RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
-    if (c.url) cd.appendChild(h("img", { src: c.url, alt: "", style: "border-radius:8px;margin-bottom:8px" }));
+    if (c.url) cd.appendChild(h("img", { src: c.url, alt: "", style: "border-radius:8px;margin-bottom:14px" }));
     if (!RO) {
       var status = h("p", { class: "hint", text: "" });
       var file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
