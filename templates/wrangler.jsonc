@@ -21,9 +21,10 @@
   // Seu endereço próprio. `npm run setup` escreve a rota a partir de "domain" em fewchat.config.json e a
   // Cloudflare cria o DNS e o certificado sozinha. O endereço .workers.dev continua respondendo: os links
   // rastreados que já saíram em DMs apontam para lá, e desligar quebraria link que já está com as pessoas.
-  // Com uma rota definida, a Cloudflare desliga o .workers.dev a menos que isto esteja aqui. Tem que ficar: os
-  // links rastreados (/l/) que já saíram em DMs apontam para o endereço antigo, e eles estão na mão das pessoas.
-  "workers_dev": true,
+  // Com domínio próprio, o .workers.dev fica desligado: menos superfície exposta. Só volte a ligar (true) se
+  // houver link rastreado (/l/) antigo em circulação apontando para lá — aí desligar quebraria link na mão das
+  // pessoas. Confira antes com: SELECT count(*) FROM links.
+  "workers_dev": false,
   // REPLACE_DOMAIN_ROUTE
   // REPLACE_R2_BINDING
   // Real-time Inbox: one Durable Object holds the open tabs' WebSockets and gets pinged on every change (src/live.ts).
