@@ -219,6 +219,11 @@ function build(c) {
     .replace('"name": "fewchat"', `"name": ${ts(name)}${c.cloudflare_account_id ? `,\n  "account_id": ${ts(c.cloudflare_account_id)}` : ""}`)
     .replace('"database_name": "fewchat"', `"database_name": ${ts(name)}`)
     .replaceAll('"queue": "fewchat-send"', `"queue": ${ts(`${name}-send`)}`);
+  // A rota do domínio próprio sai do mesmo jeito que a do R2: sem domínio, a linha some.
+  w = w.replace(
+    /[ \t]*\/\/ REPLACE_DOMAIN_ROUTE\r?\n/,
+    c.domain ? `  "routes": [{ "pattern": ${ts(c.domain)}, "custom_domain": true }],\n` : "",
+  );
   // A linha do marcador sai sempre: com bucket vira o binding, sem bucket some. Tem que casar CRLF tambem,
   // senao sobra um REPLACE_ no arquivo e tanto o check quanto o deploy passam a recusar a instalacao.
   w = w.replace(
@@ -800,7 +805,11 @@ async function setup() {
 
   step("Putting FewChat live");
   const first = !c.url;
-  const url = await deploy(c, "first deploy");
+  const deployed = await deploy(c, "first deploy");
+  // Com domínio próprio, ele é o endereço principal: é o que vai nos links novos, no login e nas páginas que a
+  // Meta exige. O .workers.dev segue respondendo (workers_dev no wrangler.jsonc), só não é mais o principal —
+  // senão cada `npm run setup` desfazia a troca de domínio ao reler o endereço do deploy.
+  const url = c.domain ? `https://${c.domain}` : deployed;
   if (url && url !== c.url) {
     c.url = url;
     saveConfig(c);

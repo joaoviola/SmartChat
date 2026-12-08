@@ -18,6 +18,13 @@
   // Imagens e carrosséis das automações, servidas em /m/<chave>. `npm run setup` cria o bucket e escreve o binding
   // aqui. Sem bucket (R2 desligado na conta), a linha some e o Worker sobe igual: só o upload fica indisponível,
   // e colar a URL de uma imagem hospedada continua funcionando.
+  // Seu endereço próprio. `npm run setup` escreve a rota a partir de "domain" em fewchat.config.json e a
+  // Cloudflare cria o DNS e o certificado sozinha. O endereço .workers.dev continua respondendo: os links
+  // rastreados que já saíram em DMs apontam para lá, e desligar quebraria link que já está com as pessoas.
+  // Com uma rota definida, a Cloudflare desliga o .workers.dev a menos que isto esteja aqui. Tem que ficar: os
+  // links rastreados (/l/) que já saíram em DMs apontam para o endereço antigo, e eles estão na mão das pessoas.
+  "workers_dev": true,
+  // REPLACE_DOMAIN_ROUTE
   // REPLACE_R2_BINDING
   // Real-time Inbox: one Durable Object holds the open tabs' WebSockets and gets pinged on every change (src/live.ts).
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },

@@ -120,12 +120,17 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
 .nd .bb{background:var(--soft);border-radius:14px;padding:9px 12px;margin:0 0 8px}
 /* Carrossel: cartoes lado a lado, como a pessoa ve no Instagram, e nao empilhados. */
 .nd .car,.fe-pan .car{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.nd .car{cursor:grab;scrollbar-width:none;touch-action:pan-y;user-select:none}
+.nd .car::-webkit-scrollbar{display:none}
+.nd .car img{pointer-events:none}
 .nd .car::-webkit-scrollbar,.fe-pan .car::-webkit-scrollbar{height:6px}
 .nd .car::-webkit-scrollbar-thumb,.fe-pan .car::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
 .nd .cd{flex:0 0 150px;scroll-snap-align:start;background:var(--soft);border-radius:14px;overflow:hidden}
 .fe-pan .cd{flex:0 0 210px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
-.fe-pan .cd.drag{opacity:.4}.fe-pan .cd.over{border-color:var(--ink)}
-.fe-pan .cd .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:grab;color:var(--mut);font-size:12px}
+.fe-pan .cd .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--mut);font-size:12px}
+.fe-pan .cd .hd button{margin:0 0 0 auto;padding:0 6px;min-width:0}
+.fe-pan .cd .hd button+button{margin-left:2px}
+.fe-pan .cd .hd button[disabled]{opacity:.3}
 .nd .cd img,.fe-pan .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
 .nd .cd .cx{padding:12px 12px 10px}
 .nd .cd .cx .tx{margin:0 0 2px;font-weight:600}
@@ -564,14 +569,12 @@ function imageForm(n) {
   d.cards.forEach(function (c, i) {
     var cd = h("div", { class: "cd" }, []);
     // Arrastar para reordenar: so o cabecalho puxa, para arrastar dentro de um campo de texto nao mover o cartao.
-    var hd = h("div", { class: "hd" }, [h("span", { icon: "grip" }), d.cards.length > 1 ? "Cartao " + (i + 1) + " · arraste" : "Imagem"]);
+    // Reordenar por botao, nao por arrastar: arrastar aqui competiria com selecionar texto nos campos, e o
+    // gesto de arrastar pertence a previa do bloco, onde ele significa o que o usuario final faz.
+    var hd = h("div", { class: "hd" }, [d.cards.length > 1 ? "Cartao " + (i + 1) : "Imagem"]);
     if (!RO && d.cards.length > 1) {
-      hd.draggable = true;
-      hd.ondragstart = function (e) { from = i; cd.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; };
-      hd.ondragend = function () { cd.classList.remove("drag"); from = -1; };
-      cd.ondragover = function (e) { if (from > -1) { e.preventDefault(); cd.classList.add("over"); } };
-      cd.ondragleave = function () { cd.classList.remove("over"); };
-      cd.ondrop = function (e) { e.preventDefault(); cd.classList.remove("over"); move(from, i); };
+      hd.appendChild(h("button", { class: "lnk", title: "Mover para tras", disabled: i === 0, onclick: function () { move(i, i - 1); } }, "←"));
+      hd.appendChild(h("button", { class: "lnk", title: "Mover para frente", disabled: i === d.cards.length - 1, onclick: function () { move(i, i + 1); } }, "→"));
     }
     cd.appendChild(h("div", { class: "rw" }, [hd, RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
     if (c.url) cd.appendChild(h("img", { src: c.url, alt: "", style: "border-radius:8px;margin-bottom:14px" }));
@@ -692,6 +695,25 @@ function card(n) {
         ])
       ]);
     }));
+    // Arrastar passa os cartoes, como a pessoa faz no Instagram. O canvas ignora .car (pointerdown), entao o
+    // gesto nao move o no nem dá pan: o que você faz aqui é o que o usuario final vai fazer.
+    strip.onpointerdown = function (e) {
+      if (e.button > 0) return;
+      var x0 = e.clientX, l0 = strip.scrollLeft, moved = false;
+      strip.setPointerCapture(e.pointerId);
+      strip.style.cursor = "grabbing";
+      strip.onpointermove = function (m) {
+        var dx = m.clientX - x0;
+        if (Math.abs(dx) > 3) moved = true;
+        strip.scrollLeft = l0 - dx;
+      };
+      strip.onpointerup = strip.onpointercancel = function (u) {
+        strip.style.cursor = "";
+        strip.onpointermove = strip.onpointerup = strip.onpointercancel = null;
+        try { strip.releasePointerCapture(u.pointerId); } catch (x) { /* já solto */ }
+        if (moved) { u.preventDefault(); u.stopPropagation(); }
+      };
+    };
     body.push(strip);
     if ((d.cards || []).length > 1) body.push(h("div", { class: "ln" }, h("small", { text: d.cards.length + " cartões · a pessoa desliza de lado" })));
     foot = nextRow(n);
@@ -892,7 +914,7 @@ function fit() {
 var touches = {}, gest = null;
 function count() { return Object.keys(touches).length; }
 vp.addEventListener("pointerdown", function (e) {
-  if (e.button > 0 || e.target.closest(".fe-zoom,.fe-help,.fe-ban,.fe-add,.fe-pn,.edel,.fe-pick")) return;
+  if (e.button > 0 || e.target.closest(".fe-zoom,.fe-help,.fe-ban,.fe-add,.fe-pn,.edel,.fe-pick,.car")) return;
   closePicker();
   if (tmp) { tmp = null; draw(); }
   touches[e.pointerId] = { x: e.clientX, y: e.clientY };
