@@ -118,6 +118,16 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
 .nd .trg.cur{box-shadow:inset 0 0 0 2px var(--pri)}.nd .trg small.auto{display:block;color:var(--mut);font-size:11px;margin-top:2px}
 .nd .add-trig{color:var(--pri);font-weight:600;padding:2px 2px 8px;cursor:pointer}
 .nd .bb{background:var(--soft);border-radius:14px;padding:9px 12px;margin:0 0 8px}
+/* Carrossel: cartoes lado a lado, como a pessoa ve no Instagram, e nao empilhados. */
+.nd .car,.fe-pan .car{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.nd .car::-webkit-scrollbar,.fe-pan .car::-webkit-scrollbar{height:6px}
+.nd .car::-webkit-scrollbar-thumb,.fe-pan .car::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+.nd .cd{flex:0 0 150px;scroll-snap-align:start;background:var(--soft);border-radius:14px;overflow:hidden}
+.fe-pan .cd{flex:0 0 210px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
+.fe-pan .cd.drag{opacity:.4}.fe-pan .cd.over{border-color:var(--ink)}
+.fe-pan .cd .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;cursor:grab;color:var(--mut);font-size:12px}
+.nd .cd img,.fe-pan .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+.nd .cd .cx{padding:8px 10px}
 .nd .tx{white-space:pre-wrap;word-break:break-word;max-height:126px;overflow:hidden}.nd .tx .lk{color:var(--pri)}
 .nd .ph{color:var(--mut)}
 .nd .bt{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--elev);border-radius:10px;margin:7px 0 0;padding:7px 10px;font-weight:600}
@@ -535,13 +545,34 @@ function linkShort(name) {
 // Imagem ou carrossel. Cada cartao aceita um arquivo (ate 5 MB, enviado para /admin/media) ou um endereco colado.
 // Imagem nao leva destino de clique: quem leva link e o botao, que e opcional.
 function imageForm(n) {
-  var d = n.data, out = [];
+  var d = n.data;
   if (!d.cards) d.cards = [];
+  var out = [];
+  var strip = h("div", { class: "car" }, []);
+  var from = -1;
+
+  function move(a, b) {
+    if (a === b || a < 0 || b < 0) return;
+    var it = d.cards.splice(a, 1)[0];
+    d.cards.splice(b, 0, it);
+    renderPanel();
+    changed(true);
+  }
+
   d.cards.forEach(function (c, i) {
-    var g = h("div", { class: "grp" }, []);
-    g.appendChild(h("div", { class: "rw" }, [lbl(d.cards.length > 1 ? "Cartao " + (i + 1) : "Imagem"),
-      RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
-    if (c.url) g.appendChild(h("img", { src: c.url, alt: "", style: "width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px" }));
+    var cd = h("div", { class: "cd" }, []);
+    // Arrastar para reordenar: so o cabecalho puxa, para arrastar dentro de um campo de texto nao mover o cartao.
+    var hd = h("div", { class: "hd" }, [h("span", { icon: "grip" }), d.cards.length > 1 ? "Cartao " + (i + 1) + " · arraste" : "Imagem"]);
+    if (!RO && d.cards.length > 1) {
+      hd.draggable = true;
+      hd.ondragstart = function (e) { from = i; cd.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; };
+      hd.ondragend = function () { cd.classList.remove("drag"); from = -1; };
+      cd.ondragover = function (e) { if (from > -1) { e.preventDefault(); cd.classList.add("over"); } };
+      cd.ondragleave = function () { cd.classList.remove("over"); };
+      cd.ondrop = function (e) { e.preventDefault(); cd.classList.remove("over"); move(from, i); };
+    }
+    cd.appendChild(h("div", { class: "rw" }, [hd, RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
+    if (c.url) cd.appendChild(h("img", { src: c.url, alt: "", style: "border-radius:8px;margin-bottom:8px" }));
     if (!RO) {
       var status = h("p", { class: "hint", text: "" });
       var file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
@@ -560,29 +591,28 @@ function imageForm(n) {
           })
           .catch(function () { status.textContent = "Nao deu para enviar. Tente de novo."; });
       };
-      g.appendChild(file);
-      g.appendChild(status);
-      g.appendChild(lbl("Ou cole o endereco de uma imagem"));
-      g.appendChild(inp(c.url, function (v) { c.url = v; }, { placeholder: "https://...png" }));
+      cd.appendChild(file);
+      cd.appendChild(status);
+      cd.appendChild(inp(c.url, function (v) { c.url = v; }, { placeholder: "ou cole https://...png" }));
     }
-    g.appendChild(lbl(d.cards.length > 1 ? "Titulo (obrigatorio no carrossel)" : "Titulo (opcional)"));
-    g.appendChild(inp(c.title, function (v) { c.title = v; }, { maxlength: 80, placeholder: "Ex.: Plano mensal" }));
-    g.appendChild(lbl("Descricao (opcional)"));
-    g.appendChild(inp(c.subtitle, function (v) { c.subtitle = v; }, { maxlength: 80, placeholder: "Ex.: a partir de R$ 197" }));
+    cd.appendChild(inp(c.title, function (v) { c.title = v; }, { maxlength: 80, placeholder: d.cards.length > 1 ? "Titulo (obrigatorio)" : "Titulo (opcional)" }));
+    cd.appendChild(inp(c.subtitle, function (v) { c.subtitle = v; }, { maxlength: 80, placeholder: "Descricao (opcional)" }));
     if (c.button) {
-      g.appendChild(h("div", { class: "rw" }, [
+      cd.appendChild(h("div", { class: "rw" }, [
         inp(c.button.title, function (v) { c.button.title = v; }, { maxlength: 20, placeholder: "Titulo do botao" }),
-        pick(c.button.url === undefined ? "next" : "url", { next: "Proximo passo", url: "Abrir link" }, function (v) { if (v === "url") c.button.url = c.button.url || ""; else delete c.button.url; }),
         RO ? null : xBtn(function () { delete c.button; })
       ]));
-      if (c.button.url !== undefined) g.appendChild(inp(c.button.url, function (v) { c.button.url = v; }, { placeholder: "https://...  ou {{SKOOL_LINK}} ou {{LINK:nome}}" }));
+      cd.appendChild(pick(c.button.url === undefined ? "next" : "url", { next: "Proximo passo", url: "Abrir link" }, function (v) { if (v === "url") c.button.url = c.button.url || ""; else delete c.button.url; }));
+      if (c.button.url !== undefined) cd.appendChild(inp(c.button.url, function (v) { c.button.url = v; }, { placeholder: "https://... ou {{LINK:nome}}" }));
     } else if (!RO) {
-      g.appendChild(more("+ Adicionar botao", function () { c.button = { id: rid("b"), title: "", url: undefined }; }));
+      cd.appendChild(more("+ Botao", function () { c.button = { id: rid("b"), title: "", url: undefined }; }));
     }
-    out.push(g);
+    strip.appendChild(cd);
   });
+
+  out.push(strip);
   if (!RO) out.push(more("+ Adicionar cartao (vira carrossel)", function () { d.cards.push({ id: rid("c"), url: "", title: "", subtitle: "" }); }, d.cards.length >= 10));
-  out.push(h("p", { class: "hint", text: "Use 1080x1080 (quadrado, como o feed do Instagram): o carrossel desenha em 1:1 e corta o que fugir disso. Uma imagem sozinha vai como imagem simples, sem link ao clicar. Dois ou mais cartoes viram carrossel. Ate 10." }));
+  out.push(h("p", { class: "hint", text: "Use 1080x1080 (quadrado, como o feed do Instagram): o carrossel desenha em 1:1 e corta o que fugir disso. Uma imagem sozinha vai como imagem simples, sem link ao clicar. Dois ou mais cartoes viram carrossel, que a pessoa desliza de lado. Ate 10." }));
   return out;
 }
 
@@ -650,15 +680,18 @@ function card(n) {
     foot = nextRow(n);
   } else if (n.kind === "image") {
     body.push(statsRow([[fmt(sent), "Sent"], [pct(st.clicked || 0, sent), "Clicaram"]]));
-    (d.cards || []).forEach(function (c) {
-      var thumb = c.url ? h("img", { src: c.url, alt: "", style: "width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;display:block" })
-                        : h("div", { class: "ph", text: "Escolha uma imagem" });
-      body.push(h("div", { class: "bb" }, [thumb,
-        c.title ? h("div", { class: "tx", text: c.title }) : null,
-        c.subtitle ? h("div", { class: "ln" }, h("small", { text: c.subtitle })) : null,
-        c.button && c.button.title ? h("div", { class: "bt" }, [c.button.title, c.button.url !== undefined ? h("span", { icon: "link" }) : null, c.button.url === undefined ? port(n.id, c.button.id) : null]) : null]));
-    });
-    if ((d.cards || []).length > 1) body.push(h("div", { class: "ln" }, h("small", { text: d.cards.length + " cartões, a pessoa desliza de lado" })));
+    var strip = h("div", { class: "car" }, (d.cards || []).map(function (c) {
+      return h("div", { class: "cd" }, [
+        c.url ? h("img", { src: c.url, alt: "" }) : h("div", { class: "ph", style: "aspect-ratio:1/1;display:grid;place-items:center", text: "Sem imagem" }),
+        h("div", { class: "cx" }, [
+          c.title ? h("div", { class: "tx", text: c.title }) : null,
+          c.subtitle ? h("div", { class: "ln" }, h("small", { text: c.subtitle })) : null,
+          c.button && c.button.title ? h("div", { class: "bt" }, [c.button.title, c.button.url !== undefined ? h("span", { icon: "link" }) : null, c.button.url === undefined ? port(n.id, c.button.id) : null]) : null
+        ])
+      ]);
+    }));
+    body.push(strip);
+    if ((d.cards || []).length > 1) body.push(h("div", { class: "ln" }, h("small", { text: d.cards.length + " cartões · a pessoa desliza de lado" })));
     foot = nextRow(n);
   } else if (n.kind === "delay") {
     body.push(statsRow([[fmt((st.waiting || 0) + (st.passed || 0)), "Geral"], [fmt(st.waiting), "Esperando"], [fmt(st.passed), "Passaram"]]));
