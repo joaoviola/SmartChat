@@ -40,7 +40,7 @@ describe("learning from the owner's answers to handoffs", () => {
     await learnFromHandoffs(env, T0 + 20 * MIN, extract);
     expect(extract).toHaveBeenCalledTimes(1);
     expect(await liveKnowledge(env.DB)).toBe(
-      "# Live community facts\n\n# Answers I gave by hand before (use them)\n- No refunds, but you can cancel anytime in one click. (from my reply to @dex.044, 2026-10-29)",
+      "# Live community facts\n\n# Respostas que eu mesmo já dei antes (use)\n- No refunds, but you can cancel anytime in one click. (from my reply to @dex.044, 2026-10-29)",
     );
   });
 

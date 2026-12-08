@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { MANUAL_NOTE } from "./dashboard";
 import * as db from "./db";
+import { knowledgeBlock } from "./knowledge_base";
 import { KNOWLEDGE } from "./knowledge";
 import { liveMagnets } from "./links";
 import type { Env } from "./setter";
@@ -55,7 +56,9 @@ export async function extractFacts(apiKey: string, known: string, convo: string,
 export async function liveKnowledge(d1: D1Database): Promise<string> {
   const facts = await db.getSetting(d1, "community_facts");
   const learned = (await db.getSetting(d1, "learned_knowledge"))?.trim();
-  return [facts, learned && `# Answers I gave by hand before (use them)\n${learned}`].filter(Boolean).join("\n\n");
+  // A base de conhecimento do dono (IA → Base de conhecimento) entra aqui, junto do que a IA já aprendeu sozinha.
+  const base = await knowledgeBlock(d1);
+  return [facts, base, learned && `# Respostas que eu mesmo já dei antes (use)\n${learned}`].filter(Boolean).join("\n\n");
 }
 
 interface Handoff {

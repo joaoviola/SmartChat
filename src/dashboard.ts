@@ -16,6 +16,7 @@ import { midKey, react } from "./meta";
 import { flowChart } from "./flowchart";
 import { waitingLeads } from "./health";
 import { aiBlocker } from "./ready";
+import { addDoc, block as kbBlock, docs as kbDocs, fetchPage, removeDoc, BUDGET_CHARS as KB_BUDGET, DOC_TYPES as KB_TYPES } from "./knowledge_base";
 import { putImage } from "./media_store";
 import { namedLinks, sameName, saveNamedLinks } from "./named_links";
 import { saveAnswers, script as trainedScript, slots, answers as trainAnswers } from "./training";
@@ -684,7 +685,8 @@ ${sec(
   "bot",
   "Roteiro da IA",
   "As perguntas que definem o que a IA sabe e como ela escreve",
-  `<a class="li" href="/admin/ai/treinar" style="margin:0 -12px"><div class="grow"><div class="t">Treinar a IA</div><div class="s">Responda pelo painel: o que você vende, preço, sua voz, suas mensagens reais</div></div>${icon("chevron")}</a>`,
+  `<a class="li" href="/admin/ai/treinar" style="margin:0 -12px"><div class="grow"><div class="t">Treinar a IA</div><div class="s">Responda pelo painel: o que você vende, preço, sua voz, suas mensagens reais</div></div>${icon("chevron")}</a>
+  <a class="li" href="/admin/ai/base" style="margin:0 -12px"><div class="grow"><div class="t">Base de conhecimento</div><div class="s">Textos, arquivos e páginas do seu site que a IA consulta para responder dúvidas</div></div>${icon("chevron")}</a>`,
 )}
 ${sec(
   "sparkles",
@@ -796,6 +798,49 @@ async function namedLinksSection(env: Env): Promise<string> {
 <button style="margin:0">Adicionar</button></form>`;
 }
 
+
+// Base de conhecimento: o que a IA lê para responder dúvidas sobre o negócio. Texto colado, arquivo .txt/.md, ou
+// uma página do site buscada pela URL. O orçamento é mostrado porque tudo isto entra no prompt de cada resposta.
+export async function knowledgePage(env: Env, msg: string | null): Promise<Response> {
+  const all = await kbDocs(env.DB);
+  const { dropped } = kbBlock(all);
+  const used = all.reduce((n, d) => n + d.text.length, 0);
+  const pct = Math.min(100, Math.round((used / KB_BUDGET) * 100));
+  const row = (d: { id: string; title: string; source: string; text: string }) =>
+    `<div class="opt"><div><div class="t">${esc(d.title)}</div><div class="d">${esc(d.source)} · ${d.text.length.toLocaleString("pt-BR")} caracteres</div></div>
+<form method="post" action="/admin/ai/base"><input type="hidden" name="remove" value="${esc(d.id)}"><button class="ghost" style="margin:0">Remover</button></form></div>`;
+  return page(
+    "AI",
+    `<div class="card"><div class="ph"><div><h2>Base de conhecimento</h2><p>O que a IA lê para responder dúvidas sobre o seu negócio: preços, prazos, o que está incluso, o que você não faz.</p></div></div>
+${msg ? `<p class="hint" style="padding:0 20px">${esc(msg)}</p>` : ""}
+${all.map(row).join("") || '<p class="hint" style="padding:0 20px">Nada ainda. Comece colando suas perguntas frequentes já respondidas.</p>'}
+<div class="opt"><div><div class="t">Espaço usado</div><div class="d">${used.toLocaleString("pt-BR")} de ${KB_BUDGET.toLocaleString("pt-BR")} caracteres (${pct}%)${
+      dropped.length ? ` · fora do limite: ${dropped.map(esc).join(", ")}` : ""
+    }</div></div></div>
+<p class="hint" style="padding:0 20px">Tudo isto entra no pedido de cada resposta, e a Meta espera resposta automática em até 30 segundos. Base enxuta responde melhor e mais barato que base grande.</p></div>
+
+<div class="card"><div class="ph"><div><h2>Colar um texto</h2><p>Perguntas frequentes, tabela de preços, políticas</p></div></div>
+<form method="post" action="/admin/ai/base">
+<label>Título</label><input name="title" maxlength="80" placeholder="Ex.: Preços e formas de pagamento" required>
+<label style="margin-top:14px">Conteúdo</label><textarea name="text" rows="8" placeholder="Cole aqui. Uma pergunta e sua resposta por bloco funciona melhor que um texto corrido." required></textarea>
+<button style="margin-top:12px">Adicionar</button></form></div>
+
+<div class="card"><div class="ph"><div><h2>Enviar um arquivo</h2><p>.txt ou .md, até 1 MB</p></div></div>
+<form method="post" action="/admin/ai/base" enctype="multipart/form-data">
+<input type="file" name="file" accept=".txt,.md,.markdown,text/plain,text/markdown">
+<button style="margin-top:12px">Enviar</button></form>
+<p class="hint">PDF ainda não dá: abra o arquivo, copie o texto e cole no campo acima. Prefiro avisar a entregar um extrator que embaralha o texto e envenena as respostas da IA.</p></div>
+
+<div class="card"><div class="ph"><div><h2>Puxar de uma página</h2><p>O FewChat busca o texto e guarda</p></div></div>
+<form method="post" action="/admin/ai/base">
+<input name="url" type="url" placeholder="https://seusite.com/precos" required>
+<button style="margin-top:12px">Buscar</button></form></div>`,
+    "admin",
+    env,
+    { title: "Base de conhecimento" },
+  );
+}
+
 const scriptText = async (env: Env) => {
   const t = await trainedScript(env.DB);
   return t.prompt + t.knowledge;
@@ -874,6 +919,34 @@ export async function consoleRoute(env: Env, req: Request, pathname: string, who
     const next = remove ? cur.filter((l) => !sameName(l.name, remove)) : [...cur, { name: String(f.get("name") ?? ""), url: String(f.get("url") ?? "") }];
     await saveNamedLinks(env.DB, next);
     return to("/admin/settings?saved=1");
+  }
+  if (pathname === "/admin/ai/base") {
+    if (who !== "admin") return forbidden;
+    if (req.method === "GET") return knowledgePage(env, url.searchParams.get("msg"));
+    const f = await req.formData();
+    const remove = String(f.get("remove") ?? "").trim();
+    if (remove) {
+      await removeDoc(env.DB, remove);
+      return to("/admin/ai/base?msg=Removido.");
+    }
+    const file = f.get("file");
+    if (file instanceof File && file.size) {
+      if (file.size > 1024 * 1024) return to("/admin/ai/base?msg=Arquivo maior que 1 MB.");
+      if (!/\.(txt|md|markdown)$/i.test(file.name) && !KB_TYPES.test(file.type)) return to("/admin/ai/base?msg=Use .txt ou .md. PDF ainda nao da: copie o texto e cole.");
+      await addDoc(env.DB, file.name.replace(/\.[^.]+$/, ""), `arquivo: ${file.name}`, await file.text());
+      return to("/admin/ai/base?msg=Arquivo adicionado.");
+    }
+    const link = String(f.get("url") ?? "").trim();
+    if (link) {
+      const r = await fetchPage(link);
+      if (!r.ok) return to(`/admin/ai/base?msg=${encodeURIComponent(r.why)}`);
+      await addDoc(env.DB, r.title, link, r.text);
+      return to("/admin/ai/base?msg=Pagina adicionada.");
+    }
+    const text = String(f.get("text") ?? "").trim();
+    if (!text) return to("/admin/ai/base?msg=Nada para adicionar.");
+    await addDoc(env.DB, String(f.get("title") ?? ""), "colado", text);
+    return to("/admin/ai/base?msg=Adicionado.");
   }
   if (pathname === "/admin/ai/treinar") {
     if (who !== "admin") return forbidden;
