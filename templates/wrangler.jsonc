@@ -48,7 +48,10 @@
     "META_IG_APP_ID": "REPLACE_INSTAGRAM_APP_ID",
     // Unified login only: the login configuration's id (API setup with Unified login → Configure your app). Empty = the
     // older Instagram login. Setup fills it in.
-    "META_LOGIN_CONFIG_ID": ""
+    "META_LOGIN_CONFIG_ID": "",
+    // Domínio raiz que só redireciona para o endereço real. Sem ele, quem digita o domínio puro leva
+    // DNS_PROBE_FINISHED_NXDOMAIN, que no navegador parece problema de segurança.
+    "APEX_HOST": "REPLACE_APEX_HOST"
   }
   // Passwords and keys never go in this file. They live in .env, and `npm run setup` stores them encrypted in the
   // Worker: INBOUND_SECRET, ADMIN_PASSWORD, META_VERIFY_TOKEN, META_APP_SECRET (the App secret; an older app's Instagram app secret); optional

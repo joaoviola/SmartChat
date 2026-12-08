@@ -222,7 +222,9 @@ function build(c) {
   // A rota do domínio próprio sai do mesmo jeito que a do R2: sem domínio, a linha some.
   w = w.replace(
     /[ \t]*\/\/ REPLACE_DOMAIN_ROUTE\r?\n/,
-    c.domain ? `  "routes": [{ "pattern": ${ts(c.domain)}, "custom_domain": true }],\n` : "",
+    c.domain
+      ? `  "routes": [{ "pattern": ${ts(c.domain)}, "custom_domain": true }${c.apex ? `, { "pattern": ${ts(c.apex)}, "custom_domain": true }` : ""}],\n`
+      : "",
   );
   // A linha do marcador sai sempre: com bucket vira o binding, sem bucket some. Tem que casar CRLF tambem,
   // senao sobra um REPLACE_ no arquivo e tanto o check quanto o deploy passam a recusar a instalacao.
@@ -230,6 +232,7 @@ function build(c) {
     /[ \t]*\/\/ REPLACE_R2_BINDING\r?\n/,
     c.media_bucket ? `  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": ${ts(c.media_bucket)} }],\n` : "",
   );
+  w = c.apex ? w.replace("REPLACE_APEX_HOST", c.apex) : w.replace(/[ \t]*"APEX_HOST": "REPLACE_APEX_HOST",?\r?\n/, "");
   if (c.database_id) w = w.replace("REPLACE_D1_DATABASE_ID", c.database_id);
   if (c.instagram_app_id) w = w.replace("REPLACE_INSTAGRAM_APP_ID", c.instagram_app_id);
   if (c.login === "unified") w = w.replace('"META_LOGIN_CONFIG_ID": ""', `"META_LOGIN_CONFIG_ID": ${ts(c.login_config_id || "REPLACE_LOGIN_CONFIG_ID")}`);

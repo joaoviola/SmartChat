@@ -1,4 +1,4 @@
-import { IG_HANDLE } from "./brand";
+import { IG_HANDLE, ORIGIN } from "./brand";
 import { clearCookie, isPhone, loginPage, ownerId, sessionCookie } from "./session";
 import { handleEcho } from "./autonomy";
 import { afterInbound } from "./fastpath";
@@ -305,7 +305,15 @@ async function guarded(req: Request, env: Env, ctx: ExecutionContext): Promise<R
 
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   {
-    const { pathname } = new URL(req.url);
+    const here = new URL(req.url);
+    const { pathname } = here;
+
+    // O domínio raiz existe só para não dar NXDOMAIN em quem digita o endereço sem o subdomínio: ele manda para o
+    // endereço real e nada mais. Tem que ser a PRIMEIRA checagem — atrás de qualquer rota, o app passaria a
+    // responder em dois hostnames, e aí sessão, cookie e o redirect_uri da Meta ficariam divididos entre os dois.
+    if (env.APEX_HOST && here.hostname === env.APEX_HOST) {
+      return Response.redirect(`https://${new URL(ORIGIN).hostname}${pathname}${here.search}`, 301);
+    }
 
     if (pathname === "/meta") return handleMeta(req, await withSettings(env), ctx);
     const link = pathname.match(/^\/l\/([A-Za-z0-9]+)$/);
