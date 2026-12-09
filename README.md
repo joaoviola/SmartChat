@@ -4,7 +4,8 @@
 
 Roda na **sua** conta Cloudflare, pela API oficial do Instagram. Seus contatos e conversas ficam no seu banco de dados, e não há cobrança por contato. Se você já usou Manychat, vai se achar aqui.
 
-**Desenvolvido por [João Viola](https://www.instagram.com/jviola.oficial/).**
+Baseado no [FewChat](https://github.com/jasonc00person/fewchat), de **[Jason Cooperson](https://github.com/jasonc00person)**.
+Adaptado e ampliado por **[João Viola](https://www.instagram.com/jviola.oficial/)**.
 
 > [!NOTE]
 > **Rodar custa US$ 5 por mês.** O software é gratuito, e instalar e testar também, mas o uso real exige o plano Workers Paid da Cloudflare.
@@ -129,8 +130,41 @@ npx wrangler tail   # logs ao vivo
 
 ---
 
+## Créditos
+
+O código original é o **[FewChat](https://github.com/jasonc00person/fewchat)**, de **[Jason Cooperson](https://github.com/jasonc00person)**, publicado sob licença MIT. Toda a arquitetura de base é dele: o Worker na Cloudflare, o construtor visual de fluxos, o runtime das automações, a caixa de entrada ao vivo, o tratamento dos limites da Meta e o instalador.
+
+Este repositório é uma adaptação mantida por **[João Viola](https://www.instagram.com/jviola.oficial/)**, com o seguinte acrescentado sobre o original:
+
+**Português do Brasil**
+- Console, páginas públicas e textos de DM traduzidos por inteiro
+- Roteiro da IA traduzido — o idioma do prompt decide o idioma das respostas
+- O funil de estágios acompanha a nova redação
+
+**Treinar a IA pelo painel**
+- As 28 perguntas do roteiro viram um formulário no console, em português e com exemplos de negócio em geral
+- Ninguém precisa abrir arquivo `.ts` para configurar a IA
+- Base de conhecimento com texto colado, arquivo (`.txt`/`.md`/`.html`) e páginas do site buscadas pela URL
+
+**Imagens e carrossel nas automações**
+- Nó de imagem com upload (5 MB, guardado no R2) ou endereço colado
+- Carrossel de até 10 cartões em 1:1, o formato do feed do Instagram
+- Prévia no canvas que desliza como o usuário final vê
+
+**Vários links nomeados**
+- `{{LINK:nome}}` em qualquer mensagem, botão ou resposta da IA, além do link principal
+- Botão de inserir no editor para cada link cadastrado
+
+**Marca própria e instalação como app**
+- Nome e logo configuráveis por emoji, URL ou upload
+- Manifesto e service worker para instalar na tela inicial do celular
+
+**Outros ajustes**
+- Aviso de IA (`disclose_ai`) como configuração em runtime, com interruptor no painel
+- Cache de verificação de "te segue" (só positivos, 6 h) para poupar o orçamento de requisições do app
+- Login com Instagram no celular quando há Unified login
+- Suporte a domínio próprio no instalador
+
 ## Licença
 
-MIT. Veja [LICENSE](LICENSE).
-
-Desenvolvido por **[João Viola](https://www.instagram.com/jviola.oficial/)**.
+MIT, como o original. Veja [LICENSE](LICENSE).
