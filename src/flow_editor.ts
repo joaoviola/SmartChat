@@ -234,6 +234,7 @@ var ICONS = {
 var KINDS = {
   message: { t: "Enviar Mensagem", d: "Texto, botões e respostas rápidas", ic: "ig" },
   image: { t: "Imagem ou Carrossel", d: "Uma imagem, ou várias para deslizar", ic: "ig" },
+  collect: { t: "Pedir contato", d: "Nome e telefone pela conversa, para SMS", ic: "user" },
   delay: { t: "Atraso Inteligente", d: "Espera e continua", ic: "clock" },
   condition: { t: "Condição", d: "Divide por etiqueta, estágio, palavra-chave, seguir", ic: "split" },
   action: { t: "Ações", d: "Etiqueta, estágio, pausa, repasse para a IA", ic: "bolt" },
@@ -556,6 +557,28 @@ function linkShort(name) {
 // marcador na posicao do cursor, para ninguem precisar decorar a sintaxe {{LINK:nome}}.
 // Imagem ou carrossel. Cada cartao aceita um arquivo (ate 5 MB, enviado para /admin/media) ou um endereco colado.
 // Imagem nao leva destino de clique: quem leva link e o botao, que e opcional.
+function collectForm(n) {
+  var d = n.data, out = [];
+  if (B.capturas > 0) {
+    out.push(h("a", { class: "lnk", href: "/admin/flows/" + B.id + "/contatos.csv", download: "" }, "↓ Baixar " + B.capturas + " contato" + (B.capturas === 1 ? "" : "s") + " (CSV)"));
+  }
+  return out.concat(collectFields(n));
+}
+function collectFields(n) {
+  var d = n.data, out = [];
+  out.push(h("p", { class: "hint", text: "A DM do Instagram nao tem formulario: o fluxo pergunta e a pessoa responde na conversa. O telefone e normalizado para +244 (Angola); numero de outro pais passa se vier com o codigo." }));
+  out.push(lbl("Pergunta do nome"));
+  out.push(inp(d.ask_name, function (v) { d.ask_name = v; }, { rows: 2, maxlength: 300 }));
+  out.push(lbl("Pergunta do telefone"));
+  out.push(inp(d.ask_phone, function (v) { d.ask_phone = v; }, { rows: 2, maxlength: 300 }));
+  out.push(lbl("Pergunta do e-mail (deixe vazio para nao pedir)"));
+  out.push(inp(d.ask_email, function (v) { d.ask_email = v; }, { rows: 2, maxlength: 300, placeholder: "opcional - pedir tres dados numa DM aumenta a desistencia" }));
+  out.push(lbl("Agradecimento ({{nome}} vira o primeiro nome)"));
+  out.push(inp(d.thanks, function (v) { d.thanks = v; }, { rows: 2, maxlength: 300 }));
+  out.push(h("p", { class: "hint", text: "Errando duas vezes, o fluxo segue sem o dado em vez de insistir. Sem telefone, sai pela porta Desistiu. Os contatos ficam em Automacoes, no botao de exportar CSV." }));
+  return out;
+}
+
 function imageForm(n) {
   var d = n.data;
   if (!d.cards) d.cards = [];
@@ -688,6 +711,14 @@ function card(n) {
     });
     d.quick_replies.forEach(function (q) { body.push(h("div", { class: "qr" }, [q.title || "Resposta rápida", sent ? h("small", { text: pct(ports[q.id] || 0, sent) }) : null, port(n.id, q.id)])); });
     foot = nextRow(n);
+  } else if (n.kind === "collect") {
+    var cap = st.ports || {};
+    body.push(statsRow([[fmt(sent), "Perguntou"], [fmt(cap.captured), "Capturou"]]));
+    body.push(h("div", { class: "bb" }, h("div", { class: "tx", text: d.ask_name || "pergunta do nome" })));
+    body.push(h("div", { class: "bb" }, h("div", { class: "tx", text: d.ask_phone || "pergunta do telefone" })));
+    if (d.ask_email) body.push(h("div", { class: "bb" }, h("div", { class: "tx", text: d.ask_email })));
+    body.push(h("div", { class: "br" }, [h("span", null, ["Capturado ", h("small", { text: fmt(cap.captured) })]), port(n.id, "captured")]));
+    body.push(h("div", { class: "br" }, [h("span", null, ["Desistiu ", h("small", { text: fmt(cap.skipped) })]), port(n.id, "skipped")]));
   } else if (n.kind === "image") {
     body.push(statsRow([[fmt(sent), "Sent"], [pct(st.clicked || 0, sent), "Clicaram"]]));
     var strip = h("div", { class: "car" }, (d.cards || []).map(function (c) {
@@ -1047,6 +1078,7 @@ function openPicker(cx, cy, at, link) {
 function blank(kind) {
   switch (kind) {
     case "message": return { bubbles: [{ text: "", buttons: [] }], quick_replies: [] };
+    case "collect": return { ask_name: "antes de continuar, como posso te chamar?", ask_phone: "e qual seu WhatsApp? manda com o código do país, ex.: +244 923 000 000", ask_email: "", thanks: "fechou, {{nome}}! já anotei aqui" };
     case "image": return { cards: [{ id: rid("c"), url: "", title: "", subtitle: "" }] };
     case "delay": return { seconds: 3600 };
     case "condition": return { match: "all", rules: [{ field: "tag", op: "is", value: "" }] };
@@ -1263,7 +1295,7 @@ function renderPanel() {
   panel.innerHTML = "";
   if (!n) return;
   var k = n.kind === "trigger" ? { t: "Quando…", ic: "bolt" } : KINDS[n.kind];
-  var body = n.kind === "trigger" ? triggerForm() : n.kind === "message" ? messageForm(n) : n.kind === "image" ? imageForm(n) : n.kind === "delay" ? delayForm(n) : n.kind === "condition" ? conditionForm(n) : n.kind === "action" ? actionForm(n) : randomizerForm(n);
+  var body = n.kind === "trigger" ? triggerForm() : n.kind === "message" ? messageForm(n) : n.kind === "collect" ? collectForm(n) : n.kind === "image" ? imageForm(n) : n.kind === "delay" ? delayForm(n) : n.kind === "condition" ? conditionForm(n) : n.kind === "action" ? actionForm(n) : randomizerForm(n);
   add(panel, [
     h("div", { class: "ph" }, [h("span", { class: "ic", icon: k.ic }), k.t, h("button", { class: "x", title: "Fechar", onclick: function () { select(null); } }, "×")]),
     h("div", { class: "pb" }, body),

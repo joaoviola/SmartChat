@@ -9,6 +9,7 @@ import { esc, page, type Role } from "./admin";
 import type { Broadcast } from "./broadcast";
 import { NEXT_POST, type Trigger } from "./comments";
 import * as db from "./db";
+import { capturesOf, csvName, toCsv } from "./capture_store";
 import { namedLinks } from "./named_links";
 import { EDITOR_CSS, EDITOR_JS } from "./flow_editor";
 import { saveIceBreakers, saveMenu, testCode } from "./flows";
@@ -641,6 +642,7 @@ async function editorPage(env: Env, who: Role, t: Trigger & { draft: string | nu
     ro: who !== "admin",
     link: env.SKOOL_LINK.replace(/^https?:\/\/(www\.)?/, ""),
     // Seus links nomeados (Configurações → Seus links): viram botões de inserir e aparecem na prévia.
+    capturas: (await env.DB.prepare(`SELECT count(*) n FROM captures WHERE trigger_id = ?1 AND done_at IS NOT NULL AND phone IS NOT NULL`).bind(t.id).first<{ n: number }>())?.n ?? 0,
     links: (await namedLinks(env.DB)).map((l) => ({ name: l.name, short: l.url.replace(/^https?:\/\/(www\.)?/, "") })),
     graph: await editorGraph(env.DB, t),
     // With unpublished changes waiting, the published view shows what's live, not the draft.
@@ -694,6 +696,20 @@ ${ro ? "" : `<button>Salvar no Instagram</button>`}
 const getT = (env: Env, id: number) => env.DB.prepare(`SELECT * FROM triggers WHERE id = ?1`).bind(id).first<Trigger>();
 
 export async function flowsPage(env: Env, req: Request, path: string, who: Role): Promise<Response> {
+  // CSV dos contatos capturados por esta automação, para carregar na ferramenta de SMS.
+  const csv = path.match(/^\/admin\/flows\/(\d+)\/contatos\.csv$/);
+  if (csv) {
+    if (who !== "admin") return new Response("not allowed", { status: 403 });
+    const id = Number(csv[1]);
+    const row = await env.DB.prepare(`SELECT name FROM triggers WHERE id = ?1`).bind(id).first<{ name: string | null }>();
+    return new Response(toCsv(await capturesOf(env.DB, id)), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${csvName(row?.name ?? null, Date.now())}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   if (path === "/admin/flows/editor.js") return new Response(EDITOR_JS, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
   if (path === "/admin/flows/icebreakers" || path === "/admin/flows/menu") return profilePage(env, who, path.endsWith("menu") ? "menu" : "icebreakers");
   const list = path.match(/^\/admin\/flows\/(\d+)\/contacts$/);

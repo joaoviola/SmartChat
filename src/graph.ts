@@ -8,7 +8,7 @@
 import type { Trigger } from "./comments";
 
 export type Source = Trigger["source"];
-export type Kind = "trigger" | "message" | "delay" | "condition" | "action" | "randomizer" | "image";
+export type Kind = "trigger" | "message" | "delay" | "condition" | "action" | "randomizer" | "image" | "collect";
 
 export interface Button {
   id: string;
@@ -35,6 +35,14 @@ export interface ImageCard {
   title: string;
   subtitle: string;
   button?: Button; // opcional; sem url vira porta de saída, como no botão de mensagem
+}
+// Pedir contato. DM não tem formulário, então o fluxo pergunta e a pessoa responde na conversa (src/capture.ts).
+// O telefone é o que importa: sem ele a captura não serve para SMS. E-mail é opcional por configuração.
+export interface CollectData {
+  ask_name: string;
+  ask_phone: string;
+  ask_email: string; // vazio = não pede e-mail
+  thanks: string; // {{nome}} vira o primeiro nome que a pessoa deu
 }
 export interface ImageData {
   cards: ImageCard[];
@@ -167,6 +175,8 @@ export function ports(n: Node): string[] {
       const d = n.data as ImageData;
       return ["next", ...d.cards.filter((c) => c.button && c.button.url === undefined).map((c) => c.button!.id)];
     }
+    case "collect":
+      return ["captured", "skipped"]; // capturado / desistiu
     case "condition":
       return ["yes", "no"];
     case "randomizer":
@@ -263,6 +273,11 @@ export function validate(g: Graph): string[] {
       }
     });
     if (d.quick_replies.some((q) => !q.title.trim())) out.push(`${name}: toda resposta rápida precisa de um título.`);
+  }
+  for (const node of g.nodes.filter((x) => x.kind === "collect")) {
+    const d = node.data as CollectData;
+    if (!d.ask_name?.trim()) out.push("Pedir contato: escreva a pergunta do nome.");
+    if (!d.ask_phone?.trim()) out.push("Pedir contato: escreva a pergunta do telefone.");
   }
   for (const node of g.nodes.filter((x) => x.kind === "image")) {
     const d = node.data as ImageData;

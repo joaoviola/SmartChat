@@ -1,0 +1,130 @@
+// O andamento da captura e o que ela produziu. A conversa é o formulário: cada resposta que chega avança um passo.
+//
+// Uma captura aberta por pessoa (índice único em `captures`): a resposta que chega pertence à pergunta que está de
+// pé. Se a pessoa entrar noutra automação com captura antes de terminar, a anterior é encerrada como abandonada —
+// perguntar duas coisas ao mesmo tempo na mesma DM confunde quem responde.
+import { cleanName, isEmail, normalizePhone, prettyPhone, wantsToSkip } from "./capture";
+
+export type Step = "name" | "phone" | "email" | "done";
+
+export interface Capture {
+  id: number;
+  subscriber_id: string;
+  trigger_id: number;
+  node_id: string;
+  step: Step;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  username: string | null;
+  automation: string | null;
+  tries: number;
+  asked_at: number | null;
+  created_at: number;
+  done_at: number | null;
+}
+
+export const MAX_TRIES = 2; // erra duas vezes e o fluxo segue, em vez de prender a pessoa num laço
+const WINDOW_MS = 24 * 60 * 60 * 1000; // fora da janela do Instagram não há como repergunar
+
+export async function openCapture(
+  d1: D1Database,
+  o: { lead: string; triggerId: number; nodeId: string; automation: string | null; username: string | null; now: number },
+): Promise<Capture> {
+  // Fecha o que ficou aberto antes: só uma pergunta de pé por pessoa.
+  await d1.prepare(`UPDATE captures SET done_at = ?2, step = 'done' WHERE subscriber_id = ?1 AND done_at IS NULL`).bind(o.lead, o.now).run();
+  const row = await d1
+    .prepare(
+      `INSERT INTO captures (subscriber_id, trigger_id, node_id, step, username, automation, asked_at, created_at)
+       VALUES (?1, ?2, ?3, 'name', ?4, ?5, ?6, ?6) RETURNING *`,
+    )
+    .bind(o.lead, o.triggerId, o.nodeId, o.username, o.automation, o.now)
+    .first<Capture>();
+  return row!;
+}
+
+export const openFor = (d1: D1Database, lead: string): Promise<Capture | null> =>
+  d1.prepare(`SELECT * FROM captures WHERE subscriber_id = ?1 AND done_at IS NULL`).bind(lead).first<Capture>();
+
+export type Answer =
+  | { kind: "ask"; step: Step; retry: boolean } // pergunte (de novo, se retry)
+  | { kind: "done"; capture: Capture }; // terminou: o fluxo segue pela porta "capturado"
+
+// Uma resposta da pessoa. `askEmail` decide se o e-mail entra no roteiro (é opcional por configuração do nó).
+export async function answer(d1: D1Database, c: Capture, text: string, askEmail: boolean, now: number): Promise<Answer> {
+  const finish = async (): Promise<Answer> => {
+    await d1.prepare(`UPDATE captures SET step = 'done', done_at = ?2 WHERE id = ?1`).bind(c.id, now).run();
+    const fresh = await d1.prepare(`SELECT * FROM captures WHERE id = ?1`).bind(c.id).first<Capture>();
+    return { kind: "done", capture: fresh! };
+  };
+  const save = async (campo: "name" | "phone" | "email", valor: string, proximo: Step): Promise<Answer> => {
+    await d1.prepare(`UPDATE captures SET ${campo} = ?2, step = ?3, tries = 0, asked_at = ?4 WHERE id = ?1`).bind(c.id, valor, proximo, now).run();
+    return proximo === "done" ? finish() : { kind: "ask", step: proximo, retry: false };
+  };
+  const again = async (step: Step): Promise<Answer> => {
+    const tries = c.tries + 1;
+    await d1.prepare(`UPDATE captures SET tries = ?2, asked_at = ?3 WHERE id = ?1`).bind(c.id, tries, now).run();
+    // Passou das tentativas: segue sem o dado em vez de insistir. Insistir é o que faz a pessoa bloquear.
+    if (tries > MAX_TRIES) return step === "email" ? finish() : skipTo(step);
+    return { kind: "ask", step, retry: true };
+  };
+  const skipTo = async (step: Step): Promise<Answer> => {
+    const proximo: Step = step === "name" ? "phone" : step === "phone" ? (askEmail ? "email" : "done") : "done";
+    await d1.prepare(`UPDATE captures SET step = ?2, tries = 0, asked_at = ?3 WHERE id = ?1`).bind(c.id, proximo, now).run();
+    return proximo === "done" ? finish() : { kind: "ask", step: proximo, retry: false };
+  };
+
+  if (c.step === "name") {
+    const nome = cleanName(text);
+    return nome ? save("name", nome, "phone") : again("name");
+  }
+  if (c.step === "phone") {
+    const tel = normalizePhone(text);
+    return tel.ok ? save("phone", tel.e164, askEmail ? "email" : "done") : again("phone");
+  }
+  if (c.step === "email") {
+    // E-mail é opcional: recusar é uma resposta válida e encerra sem insistir.
+    if (wantsToSkip(text)) return finish();
+    return isEmail(text.trim()) ? save("email", text.trim(), "done") : again("email");
+  }
+  return finish();
+}
+
+// Captura cuja pergunta ficou sem resposta além da janela de 24h: o Instagram não deixa reperguntar, então fecha.
+export async function expireStale(d1: D1Database, now: number): Promise<number> {
+  const r = await d1
+    .prepare(`UPDATE captures SET step = 'done', done_at = ?1 WHERE done_at IS NULL AND asked_at IS NOT NULL AND asked_at < ?2`)
+    .bind(now, now - WINDOW_MS)
+    .run();
+  return r.meta.changes ?? 0;
+}
+
+// O que vale guardar: sem telefone a captura não serve para SMS, que é o objetivo dela.
+export const isUseful = (c: Capture) => Boolean(c.phone);
+
+export const confirmLine = (c: Capture) => (c.phone ? prettyPhone(c.phone) : "");
+
+// CSV para carregar na ferramenta de SMS. Separador ponto e vírgula e BOM: é o que o Excel em português abre sem
+// pedir assistente de importação. O telefone sai entre aspas para a planilha não comer o "+" nem virar número.
+export function toCsv(rows: Capture[]): string {
+  const esc = (v: string | null) => `"${(v ?? "").replace(/"/g, '""')}"`;
+  const dia = (ms: number | null) => (ms ? new Date(ms).toISOString().slice(0, 19).replace("T", " ") : "");
+  const head = ["nome", "telefone", "email", "instagram", "automacao", "capturado_em"].join(";");
+  const body = rows.map((c) => [esc(c.name), esc(c.phone), esc(c.email), esc(c.username), esc(c.automation), esc(dia(c.done_at))].join(";"));
+  return `\uFEFF${[head, ...body].join("\r\n")}\r\n`;
+}
+
+// Nome do arquivo a partir da automação: "captura-promo-de-natal-2026-12-09.csv".
+export function csvName(automation: string | null, now: number): string {
+  const slug = (automation ?? "automacao")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40) || "automacao";
+  return `captura-${slug}-${new Date(now).toISOString().slice(0, 10)}.csv`;
+}
+
+export const capturesOf = async (d1: D1Database, triggerId: number): Promise<Capture[]> =>
+  (await d1.prepare(`SELECT * FROM captures WHERE trigger_id = ?1 AND done_at IS NOT NULL AND phone IS NOT NULL ORDER BY done_at`).bind(triggerId).all<Capture>()).results;

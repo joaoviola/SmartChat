@@ -10,9 +10,10 @@ import { markOutgoing } from "./autonomy";
 import { isJust, matches, type Trigger } from "./comments";
 import * as db from "./db";
 import { DB_BLIP, logError } from "./health";
-import { findByName, loadGraph, moreOf, publish, triggersOf, type ActionItem, type Bubble, type Graph, type ImageData, type MessageData, type Node, type QuickReply, type Rule, type Variant } from "./graph";
+import { findByName, loadGraph, moreOf, publish, triggersOf, type ActionItem, type Bubble, type CollectData, type Graph, type ImageData, type MessageData, type Node, type QuickReply, type Rule, type Variant } from "./graph";
 import { fillLink } from "./manychat";
 import { mapFor } from "./named_links";
+import { answer, isUseful, openCapture, openFor } from "./capture_store";
 import { fetchProfile, graph, messagingOf, metaHeld, metaHeldUntil, midKey, RATE_LIMITED, senderAction, subscribe, type MetaEvent, type Routed } from "./meta";
 import { pace, type Env } from "./setter";
 
@@ -413,12 +414,32 @@ async function sendFlowImage(
   }
 }
 
+// Uma pergunta da captura. Texto puro: botão aqui atrapalharia, porque a resposta tem que ser digitada.
+async function sendFlowText(env: FlowEnv, token: string, leadId: string, triggerId: number, nodeId: string, text: string, now: number): Promise<void> {
+  if (!text.trim()) return;
+  await markOutgoing(env.DB, leadId, [text], now);
+  const res = await post(token, { id: leadId }, { text });
+  await env.DB.prepare(`INSERT INTO flow_sends (trigger_id, node_id, part, subscriber_id, status, mid, created_at) VALUES (?1, ?2, 0, ?3, 'sent', ?4, ?5)`)
+    .bind(triggerId, nodeId, leadId, res.message_id, now)
+    .run();
+}
+
 // One node. Returns the next node to run, or null when the run stops here (end, waiting on a tap or the cron).
 async function step(run: Run, n: Node): Promise<string | null> {
   const d = run.env.DB;
   switch (n.kind) {
     case "trigger":
       return target(run.g, n.id, "next");
+    case "collect": {
+      const cd = n.data as CollectData;
+      if (!inWindow(await db.getLead(d, run.lead), run.now)) return null;
+      const lead = await db.getLead(d, run.lead);
+      const t = await d.prepare(`SELECT name FROM triggers WHERE id = ?1`).bind(run.t.id).first<{ name: string | null }>();
+      await openCapture(d, { lead: run.lead, triggerId: run.t.id, nodeId: n.id, automation: t?.name ?? null, username: lead?.username ?? null, now: run.now });
+      await sendFlowText(run.env, run.token, run.lead, run.t.id, n.id, cd.ask_name, run.now);
+      // A conversa é o formulário: o fluxo para aqui e segue quando a pessoa responder (capture_store).
+      return null;
+    }
     case "image": {
       const img = n.data as ImageData;
       if (!img.cards.some((c) => c.url.trim())) return target(run.g, n.id, "next");
@@ -656,10 +677,42 @@ async function runTap(env: FlowEnv, token: string, leadId: string, send: FlowSen
 // Called for each new inbound DM after it's recorded. Quick-reply taps first, then keyword automations (story
 // replies try story automations, the ones pinned to that story before any-story ones, then DM ones; mentions only
 // mention ones), then the welcome message for a lead who has never messaged before.
+// A resposta que a pessoa deu à pergunta da captura. Devolve true quando consumiu a mensagem.
+export async function continueCapture(env: Env, token: string, lead: string, text: string, now: number): Promise<boolean> {
+  const aberta = await openFor(env.DB, lead);
+  if (!aberta || !text.trim()) return false;
+  const node = await env.DB.prepare(`SELECT data FROM flow_nodes WHERE trigger_id = ?1 AND node_id = ?2`).bind(aberta.trigger_id, aberta.node_id).first<{ data: string }>();
+  const cd = (node ? (JSON.parse(node.data) as CollectData) : { ask_name: "", ask_phone: "", ask_email: "", thanks: "" }) as CollectData;
+  const pedeEmail = Boolean(cd.ask_email?.trim());
+
+  const r = await answer(env.DB, aberta, text, pedeEmail, now);
+  const diga = (t: string) => sendFlowText(env, token, lead, aberta.trigger_id, aberta.node_id, t, now);
+
+  if (r.kind === "ask") {
+    const pergunta = r.step === "name" ? cd.ask_name : r.step === "phone" ? cd.ask_phone : cd.ask_email;
+    // Errou: repete a pergunta com um exemplo, em vez de só dizer "inválido".
+    const dica = !r.retry ? "" : r.step === "phone" ? " (com o código do país, ex.: +244 923 000 000)" : r.step === "email" ? ' (ou responda "pular")' : "";
+    await diga(`${pergunta}${dica}`);
+    return true;
+  }
+
+  const c = r.capture;
+  const primeiro = (c.name ?? "").split(" ")[0];
+  if (cd.thanks?.trim()) await diga(cd.thanks.replaceAll("{{nome}}", primeiro));
+  // Capturado = tem telefone. Sem telefone a pessoa desistiu, e o fluxo segue pela outra porta.
+  const porta = isUseful(c) ? "captured" : "skipped";
+  const t = await getTrigger(env.DB, c.trigger_id);
+  if (live(t)) await walk(await makeRun(env, token, t, lead, now), c.node_id, porta);
+  return true;
+}
+
 export async function handleInboundFlow(env: Env, token: string, ev: MetaEvent, sig: Signal | undefined, isNew: boolean, now: number): Promise<boolean> {
   if (sig?.payload && (await handleTap(env, token, ev.lead_id, sig.payload, now))) return true;
   if (sig?.payload) return false; // a tap that did nothing is still not a keyword message
   if (await startTestRun(env, token, ev.lead_id, sig?.text ?? ev.text, now)) return true;
+  // Uma captura de pé consome a resposta ANTES de qualquer palavra-chave: quem acabou de ser perguntado "qual seu
+  // telefone?" pode responder algo que por acaso dispara outra automação, e aí perderíamos a resposta e o contato.
+  if (await continueCapture(env, token, ev.lead_id, sig?.text ?? ev.text, now)) return true;
   const sources = sig?.mention ? ["mention"] : sig?.story ? ["story", "dm"] : ["dm"];
   const text = sig?.text ?? ev.text;
   // Someone whose comment DM Instagram refused (too many new conversations, src/comments.ts) and who DMs that comment's
