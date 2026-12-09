@@ -50,9 +50,10 @@ export function loginPage(error: string | null = null, req: Request | null = nul
   const phone = isPhone(req) && !unified; // no Unified login o botão vale também no celular
   const ig = `<a class="btn" href="/auth/login">Entrar com o Instagram</a>`;
   const pw = `<form method="post" action="/login" class="pw">
-<input name="username" autocomplete="username" value="${IG_HANDLE}" readonly aria-label="Account">
-<input name="password" type="password" autocomplete="current-password" placeholder="Senha" required aria-label="Senha">
-<button>Entrar</button></form>`;
+<input name="username" autocomplete="username" value="${IG_HANDLE}" readonly aria-label="Conta">
+<input name="password" type="password" autocomplete="current-password" placeholder="Senha deste app (não a do Instagram)" required aria-label="Senha deste app">
+<button>Entrar</button>
+<p class="hint">Esta senha foi criada na instalação e está no arquivo <b>MY-SETUP.md</b>. O Instagram nunca entrega a senha dele para um app: para entrar com a conta, use o botão acima.</p></form>`;
   return new Response(
     `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar · ${brand.name}</title>${faviconFor(brand.logo)}
 <style>

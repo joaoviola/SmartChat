@@ -182,7 +182,12 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
   .fe-top{padding:0 10px;gap:6px}.fe-top a.bk,.fe-top .sep,.fe-top .saved,.fe-top .pen{display:none}.fe-top .nm{flex:1 1 80px;max-width:none}
   .fe-ban,.fe-ban.wide{left:50%}.fe-kmh{left:calc(86vw + 10px)}
   .fe-zoom{right:12px}.fe-help{right:12px;bottom:20px}
-  .fe-pn{top:auto;left:0;width:auto;height:62%;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.15)}
+  /* No celular o painel é uma folha que sobe. 62% cortava formulário longo (carrossel, condições): agora vai a
+     88% da altura visível, rola por dentro e respeita a faixa do iPhone. 100dvh acompanha o teclado abrindo. */
+  .fe-pn{top:auto;left:0;width:auto;height:88dvh;max-height:88dvh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.15);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  /* A tira do carrossel precisa poder deslizar no toque sem o painel roubar o gesto. */
+  .fe-pan .car{touch-action:pan-x}
+  .fe-pan .cd{flex:0 0 min(78vw,260px)}
   .fe-add{top:auto;bottom:20px;right:62px}
 }`;
 
