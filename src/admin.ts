@@ -109,6 +109,7 @@ ${who2}
 <main class="m-${key}"><header class="tb"><h1>${esc(title)}</h1><div class="tb-r">${opts.actions ?? ""}<a class="me" href="/admin/profile" aria-label="Meu Perfil">${meAvatar(acct)}</a></div></header>
 <div class="wrap">
 ${body}
+<footer class="made">Desenvolvido por <a href="https://www.instagram.com/jviola.oficial/" target="_blank" rel="noopener noreferrer">João Viola</a></footer>
 </div></main></body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

@@ -148,10 +148,10 @@ const inUseSecret = (env: Env, token: string | null) => (unifiedToken(token) ? u
 async function pickUnified(env: Env, redirectUri: string, code: string): Promise<{ token: string; userId: string; me: { user_id: string; username?: string } } | string> {
   const app = unifiedApp(env);
   const { token, accounts } = await exchangeUnified(app.id, app.secret, redirectUri, code);
-  if (!accounts.length) return "A Meta não compartilhou nenhuma conta do Instagram com o FewChat. Entre de novo e marque sua conta quando a Meta pedir. Se ela nunca pedir, falta business_management na configuração de login (MY-SETUP.md).";
+  if (!accounts.length) return "A Meta não compartilhou nenhuma conta do Instagram com o app. Entre de novo e marque sua conta quando a Meta pedir. Se ela nunca pedir, falta business_management na configuração de login (MY-SETUP.md).";
   const owner = await getSetting(env.DB, "ig_account_id");
   const acct = accounts.find((a) => (owner ? a.id === owner : (a.username ?? "").toLowerCase() === IG_HANDLE.toLowerCase()));
-  if (!acct) return owner ? "Essa conta do Instagram não é a que este closer opera." : `Este FewChat está configurado para @${IG_HANDLE}. Entre de novo e escolha essa conta.`;
+  if (!acct) return owner ? "Essa conta do Instagram não é a que este closer opera." : `Este app está configurado para @${IG_HANDLE}. Entre de novo e escolha essa conta.`;
   useAccount(acct.id);
   return { token, userId: acct.id, me: { user_id: acct.id, username: acct.username } };
 }
@@ -211,7 +211,7 @@ async function handleAuth(req: Request, env: Env, pathname: string): Promise<Res
       if (owner && who !== owner) return withCleared(loginPage("Essa conta do Instagram não é a que este closer opera.", req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
       // The very first sign-in on a fresh install claims it, so only the account it was set up for (brand.ts) may.
       if (!owner && (me.username ?? "").toLowerCase() !== IG_HANDLE.toLowerCase()) {
-        return withCleared(loginPage(`Este FewChat está configurado para @${IG_HANDLE}. Entre com essa conta do Instagram.`, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
+        return withCleared(loginPage(`Este app está configurado para @${IG_HANDLE}. Entre com essa conta do Instagram.`, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env)));
       }
       await setSetting(env.DB, "ig_token", token); // a fresh 60-day token is a free bonus of logging in
       await setSetting(env.DB, "ig_token_at", String(Date.now()));

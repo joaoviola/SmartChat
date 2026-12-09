@@ -20,7 +20,7 @@ const DELETION = `<h1>Exclusão de Dados</h1>
 
 const TERMS = `<h1>Termos de Uso</h1>
 <p>Última atualização: 28 de outubro de 2026.</p>
-<p>O FewChat é uma ferramenta interna operada por ${BUSINESS} (${SITE}) para a conta do Instagram @${IG_HANDLE}. Não é oferecida a outras empresas ou pessoas, e não há nada para se cadastrar.</p>
+<p>Esta é uma ferramenta interna operada por ${BUSINESS} (${SITE}) para a conta do Instagram @${IG_HANDLE}. Não é oferecida a outras empresas ou pessoas, e não há nada para se cadastrar.</p>
 <p>Se você mandar mensagem ou comentar em @${IG_HANDLE}, pode receber respostas escritas ou redigidas com ajuda de IA e revisadas por uma pessoa. As respostas são informativas e não constituem orientação profissional, financeira ou jurídica. Você pode parar a qualquer momento simplesmente não respondendo, ou pedir para falar com uma pessoa dizendo isso.</p>
 <p>Seus dados são tratados conforme nossa <a href="/privacy">Política de Privacidade</a>. Para solicitar a exclusão, veja <a href="/data-deletion">Exclusão de Dados</a>.</p>
 <p>Dúvidas: ${CONTACT_EMAIL}</p>`;

@@ -621,7 +621,7 @@ ${sec(
   "user",
   "Account",
   "O Instagram e o link que você envia",
-  `<div class="opt"><div><div class="t">Conta do Instagram</div><div class="d">A conta de onde o FewChat envia. Reconecte se o token expirar.</div></div><a href="/auth/start">Reconectar</a></div>
+  `<div class="opt"><div><div class="t">Conta do Instagram</div><div class="d">A conta de onde o app envia. Reconecte se o token expirar.</div></div><a href="/auth/start">Reconectar</a></div>
   <label style="margin-top:14px">Seu link ({{SKOOL_LINK}} nas automações e nas respostas da IA)</label><input type="url" name="skool_link" value="${esc(c.skool_link)}" required>`,
 )}
 ${sec(
@@ -631,14 +631,14 @@ ${sec(
   opt(
     "track_links",
     "Rastrear cliques no link",
-    "Seu link sai como um link curto do FewChat, para você ver quem abriu. A pré-visualização de link do Instagram não é contada. A mensagem mostra o endereço do FewChat em vez do real.",
+    "Seu link sai como um link curto do app, para você ver quem abriu. A pré-visualização de link do Instagram não é contada. A mensagem mostra o endereço do app em vez do real.",
   ),
 )}
 ${sec(
   "sparkles",
   "Sua marca",
   "O nome e o logo que aparecem no console, na tela de login e no ícone do app",
-  `<label>Nome</label><input name="brand_name" value="${esc(c.brand_name)}" maxlength="40" placeholder="FewChat">
+  `<label>Nome</label><input name="brand_name" value="${esc(c.brand_name)}" maxlength="40" placeholder="Nome do seu app">
   <label style="margin-top:14px">Logo</label><input name="brand_logo" value="${isImageLogo(c.brand_logo) && c.brand_logo.startsWith("data:") ? "" : esc(c.brand_logo)}" maxlength="300" placeholder="📫 ou https://seusite.com/logo.png">
   <p class="hint">Um emoji, ou o endereço https de uma imagem.</p>
   <label style="margin-top:14px">Ou envie um arquivo</label><input type="file" name="brand_logo_file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
@@ -831,7 +831,7 @@ ${all.map(row).join("") || '<p class="hint" style="padding:0 20px">Nada ainda. C
 <button style="margin-top:12px">Enviar</button></form>
 <p class="hint">PDF ainda não dá: abra o arquivo, copie o texto e cole no campo acima. Prefiro avisar a entregar um extrator que embaralha o texto e envenena as respostas da IA.</p></div>
 
-<div class="card"><div class="ph"><div><h2>Puxar de uma página</h2><p>O FewChat busca o texto e guarda</p></div></div>
+<div class="card"><div class="ph"><div><h2>Puxar de uma página</h2><p>O app busca o texto e guarda</p></div></div>
 <form method="post" action="/admin/ai/base">
 <input name="url" type="url" placeholder="https://seusite.com/precos" required>
 <button style="margin-top:12px">Buscar</button></form></div>`,

@@ -75,7 +75,7 @@ const LIGHT = `--bg:#fff;--ink:#1f1f1f;--mut:#6b6b6b;--line:#d9d9d9;--hover:#f7f
 const CHEV = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e8e8e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
 
 // The app's mark: one emoji, used as the logo (rail, login page) and the site icon, so they always match.
-export const DEFAULT_BRAND = "FewChat";
+export const DEFAULT_BRAND = "Chat";
 export const LOGO = "📫";
 
 // White label: a marca é um emoji (o padrão) ou a URL https de uma imagem. Tudo que desenha a marca passa por aqui,
@@ -181,6 +181,10 @@ h2{font-size:16px;line-height:20px;font-weight:600;margin:0}
 @media (prefers-reduced-motion:reduce){.side,main,.fold svg,.side .l,.nv{transition:none}}
 
 /* ---------- shared bits ---------- */
+/* Assinatura do autor, no rodapé de toda página do console. */
+.made{margin:28px 0 8px;text-align:center;color:var(--mut);font-size:12px;line-height:18px}
+.made a{color:var(--ink);font-weight:600;text-decoration:none}
+.made a:hover{text-decoration:underline}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px 24px;margin:0 0 16px}
 .card>b:first-child,.card h2{font-size:16px;font-weight:600;margin:0}
 .head{margin-bottom:8px}.head small{color:var(--mut)}

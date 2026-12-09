@@ -117,7 +117,7 @@ describe("settings", () => {
       pause_on_manual_reply: false, // unchecked box
       auto_resume_hours: 6,
       disclose_ai: false, // default do upstream: o dono liga na pagina da IA
-      brand_name: "FewChat",
+      brand_name: "Chat",
       brand_logo: "📫",
     });
     const html = await (await worker.fetch(as("pw", "/admin/settings?saved=1"), env, ctx)).text();

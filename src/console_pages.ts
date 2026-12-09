@@ -8,7 +8,7 @@ import { icon } from "./theme";
 export async function profilePage(env: Env, who: Role): Promise<Response> {
   const acct = await me(env);
   const account = acct?.username
-    ? `<div class="acct">${meAvatar(acct)}<div><b>${esc(acct.name || acct.username)}</b><br><small>@${esc(acct.username)} · a conta do Instagram de onde o FewChat envia</small></div></div>`
+    ? `<div class="acct">${meAvatar(acct)}<div><b>${esc(acct.name || acct.username)}</b><br><small>@${esc(acct.username)} · a conta do Instagram de onde o app envia</small></div></div>`
     : `<div class="acct">${meAvatar(null)}<div><b>Nenhuma conta do Instagram conectada</b><br><small>Conecte uma para começar a receber DMs e comentários.</small></div></div>`;
   return page(
     "Profile",

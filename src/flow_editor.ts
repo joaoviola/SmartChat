@@ -1149,7 +1149,7 @@ function triggerForm() {
     });
   }
   out.push(lbl(list.length > 1 ? "Gatilho " + (list.map(function (x) { return x.id; }).indexOf(curTrig) + 1) + " of " + list.length : "Quando…"), pick(t.source, opts, function (v) { setSource(t, v); }));
-  if (t.auto) out.push(h("p", { class: "hint", text: "O FewChat adicionou isso quando o Instagram começou a recusar as DMs de comentário deste post, porque a resposta pública pede para a pessoa mandar a palavra-chave na DM. Ela só responde a uma DM que seja exatamente essa palavra, não uma frase com ela dentro. Remova se não quiser." }));
+  if (t.auto) out.push(h("p", { class: "hint", text: "O app adicionou isso quando o Instagram começou a recusar as DMs de comentário deste post, porque a resposta pública pede para a pessoa mandar a palavra-chave na DM. Ela só responde a uma DM que seja exatamente essa palavra, não uma frase com ela dentro. Remova se não quiser." }));
   if (t.source === "dm") out.push(h("p", { class: "hint", text: "A DM keyword can start only one live automation, so the same word can't be on two." }));
   if (t.source === "comment" || t.source === "dm" || t.source === "story") {
     out.push(lbl("Palavras-chave"), inp(t.keyword === "*" && t.source !== "story" ? "*" : t.keyword, function (v) { t.keyword = v; }, { placeholder: "guide, ai   (* = anything)" }));
