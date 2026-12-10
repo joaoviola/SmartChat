@@ -13,6 +13,7 @@ import type { Capture } from "./capture_store";
 
 export const HOOK_URL = "capture_hook_url";
 export const HOOK_SECRET = "capture_hook_secret";
+export const HOOK_ON = "capture_hook_on"; // desligar não apaga o endereço: você volta a ligar sem redigitar
 const MAX_TRIES = 6; // ~6 tentativas espaçadas pelo cron; depois fica marcado com o erro, para você ver na lista
 const BATCH = 10; // por rodada do cron, para não estourar o limite de subrequisições do Worker
 
@@ -54,8 +55,9 @@ export async function deliver(url: string, secret: string, p: Payload): Promise<
 
 // Chamada pelo cron: entrega o que terminou e ainda não foi enviado.
 export async function flushHooks(d1: D1Database, now: number): Promise<number> {
+  if ((await db.getSetting(d1, HOOK_ON)) === "false") return 0; // desligado pelo dono
   const url = (await db.getSetting(d1, HOOK_URL))?.trim();
-  if (!url || !/^https:\/\/\S+$/i.test(url)) return 0; // sem webhook configurado não há o que fazer
+  if (!url || /^https:\/\/\S+$/i.test(url) === false) return 0; // sem webhook configurado não há o que fazer
   const secret = (await db.getSetting(d1, HOOK_SECRET))?.trim() ?? "";
   const { results } = await d1
     .prepare(

@@ -72,8 +72,7 @@ export async function contactsPage(env: Env, who: Role, q: URLSearchParams): Pro
 
   return page(
     "Contacts",
-    `<div class="card"><a class="li" href="/admin/contatos" style="margin:0"><div class="grow"><div class="t">Contatos capturados</div><div class="s">Nome, telefone e e-mail que as automações pediram, e o webhook da sua ferramenta</div></div>${icon("chevron")}</a></div>
-<div class="ct">${side}<div><div class="ct-bar"><form method="get" action="/admin/contacts" role="search">${tag ? `<input type="hidden" name="tag" value="${esc(tag)}">` : ""}
+    `<div class="ct">${side}<div><div class="ct-bar"><form method="get" action="/admin/contacts" role="search">${tag ? `<input type="hidden" name="tag" value="${esc(tag)}">` : ""}
 <div class="srch">${icon("search", 16)}<input type="search" name="q" value="${esc(search)}" placeholder="Buscar por nome ou @usuário" aria-label="Buscar contatos"></div></form>
 <span>${total.toLocaleString("pt-BR")} ${total === 1 ? "contato" : "contatos"}${tag ? ` com a etiqueta ${esc(tag)}` : ""}</span></div>
 <div class="ct-tbl"><div class="ct-h"><span>Nome</span><span>Etiquetas</span><span>Última mensagem</span><span>Visto primeiro</span></div>${list || `<p class="none">${empty}</p>`}</div>${pager}</div></div>`,

@@ -1078,7 +1078,7 @@ function openPicker(cx, cy, at, link) {
 function blank(kind) {
   switch (kind) {
     case "message": return { bubbles: [{ text: "", buttons: [] }], quick_replies: [] };
-    case "collect": return { ask_name: "antes de continuar, como posso te chamar?", ask_phone: "e qual seu WhatsApp? manda com o código do país, ex.: +244 923 000 000", ask_email: "", thanks: "fechou, {{nome}}! já anotei aqui" };
+    case "collect": return { ask_name: "antes de continuar, como posso te chamar?", ask_phone: "perfeito! e qual o seu WhatsApp?", ask_email: "", thanks: "fechou, {{nome}}! já anotei aqui" };
     case "image": return { cards: [{ id: rid("c"), url: "", title: "", subtitle: "" }] };
     case "delay": return { seconds: 3600 };
     case "condition": return { match: "all", rules: [{ field: "tag", op: "is", value: "" }] };

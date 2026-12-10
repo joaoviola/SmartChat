@@ -691,7 +691,7 @@ export async function continueCapture(env: Env, token: string, lead: string, tex
   if (r.kind === "ask") {
     const pergunta = r.step === "name" ? cd.ask_name : r.step === "phone" ? cd.ask_phone : cd.ask_email;
     // Errou: repete a pergunta com um exemplo, em vez de só dizer "inválido".
-    const dica = !r.retry ? "" : r.step === "phone" ? " (com o código do país, ex.: +244 923 000 000)" : r.step === "email" ? ' (ou responda "pular")' : "";
+    const dica = !r.retry ? "" : r.step === "phone" ? " (ex.: 923 000 000, ou com o código do país se for de fora)" : r.step === "email" ? ' (ou responda "pular")' : "";
     await diga(`${pergunta}${dica}`);
     return true;
   }
