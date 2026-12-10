@@ -58,11 +58,27 @@ Construtor visual de fluxos, com nós que você liga arrastando:
 | **Atraso Inteligente** | espera e continua |
 | **Condição** | divide por etiqueta, estágio, palavra-chave ou se a pessoa te segue |
 | **Ações** | etiqueta, estágio, pausa, repasse para a IA, disparar outra automação |
+| **Pedir contato** | nome, telefone e e-mail pela própria conversa |
 | **Sorteio** | teste A/B |
 
 **Gatilhos:** comentário em post ou reel, DM com palavra-chave, resposta de story, menção em story, e mensagem de boas-vindas.
 
 **Imagens e carrossel.** Cada cartão aceita um arquivo enviado (até 5 MB, guardado no seu R2) ou o endereço de uma imagem hospedada. Uma imagem sozinha sai como imagem simples, sem destino de clique. Dois ou mais cartões viram carrossel em 1:1, o formato do feed do Instagram.
+
+**Captura de contato.** A DM do Instagram não tem formulário — a Meta não renderiza HTML ali. Então o nó pergunta e a pessoa responde na própria conversa:
+
+```
+bot:     antes de continuar, como posso te chamar?
+pessoa:  João
+bot:     e qual seu WhatsApp? manda com o código do país
+pessoa:  923 000 000      → guarda +244923000000
+```
+
+O telefone é normalizado para E.164 com Angola (+244) como padrão, aceitando o que as pessoas realmente escrevem: com espaço, traço, parêntese, `00244` na frente ou só os nove dígitos. Número de outro país passa se vier com o código. **E-mail é opcional** — deixe a pergunta vazia e ele nem é pedido.
+
+Duas decisões que evitam o pior caso: errando duas vezes o fluxo **segue sem o dado** em vez de insistir (insistir é o que faz a pessoa bloquear), e a resposta é consumida **antes** da busca por palavra-chave (senão uma resposta que por acaso fosse um gatilho perderia o contato).
+
+O nó tem duas saídas, **Capturado** e **Desistiu**, e exporta um **CSV por automação** — com BOM, ponto e vírgula e CRLF, que é o que o Excel em português abre sem assistente de importação.
 
 **Vários links nomeados.** Cadastre quantos quiser nas Configurações e use `{{LINK:nome}}` em qualquer mensagem, botão ou resposta da IA. O editor mostra um botão de inserir para cada um.
 
@@ -103,6 +119,7 @@ O sistema respeita os limites da plataforma por construção, não por disciplin
 - **Uma DM por pessoa por automação.** Segundo comentário da mesma pessoa é ignorado.
 - **Resposta em até 30 segundos** no piloto automático, que é o que a política de mensagens da Meta espera.
 - **Só APIs oficiais.** Nada de automação de navegador ou API não documentada.
+- **Captura com consentimento.** A política de privacidade declara a coleta de nome, telefone e e-mail, para que serve, por quanto tempo fica e como sair (responder PARAR). Pergunta sem resposta além da janela de 24h expira sozinha.
 
 ---
 
@@ -145,6 +162,11 @@ Este repositório é uma adaptação mantida por **[João Viola](https://www.ins
 - As 28 perguntas do roteiro viram um formulário no console, em português e com exemplos de negócio em geral
 - Ninguém precisa abrir arquivo `.ts` para configurar a IA
 - Base de conhecimento com texto colado, arquivo (`.txt`/`.md`/`.html`) e páginas do site buscadas pela URL
+
+**Captura de contato para SMS**
+- Nó que pede nome, telefone e e-mail pela conversa, com validação angolana (+244)
+- Exportação em CSV por automação, pronta para carregar numa ferramenta de envio
+- Políticas de privacidade e termos atualizadas para declarar a coleta
 
 **Imagens e carrossel nas automações**
 - Nó de imagem com upload (5 MB, guardado no R2) ou endereço colado
