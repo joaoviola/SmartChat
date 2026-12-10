@@ -17,6 +17,8 @@ import { flowChart } from "./flowchart";
 import { waitingLeads } from "./health";
 import { aiBlocker } from "./ready";
 import { addDoc, block as kbBlock, docs as kbDocs, fetchPage, removeDoc, BUDGET_CHARS as KB_BUDGET, DOC_TYPES as KB_TYPES } from "./knowledge_base";
+import { allCaptures, captureCounts, csvName, toCsv } from "./capture_store";
+import { HOOK_SECRET, HOOK_URL, testHook } from "./capture_hook";
 import { putImage } from "./media_store";
 import { namedLinks, sameName, saveNamedLinks } from "./named_links";
 import { saveAnswers, script as trainedScript, slots, answers as trainAnswers } from "./training";
@@ -841,6 +843,65 @@ ${all.map(row).join("") || '<p class="hint" style="padding:0 20px">Nada ainda. C
   );
 }
 
+
+// Contatos capturados: quem deu nome e telefone nas automações, o CSV geral, e o webhook que leva cada um para a
+// sua ferramenta de SMS assim que a captura fecha.
+export async function capturasPage(env: Env, saved: string | null): Promise<Response> {
+  const linhas = await allCaptures(env.DB);
+  const n = await captureCounts(env.DB);
+  const url = esc((await db.getSetting(env.DB, HOOK_URL)) ?? "");
+  const temSegredo = Boolean((await db.getSetting(env.DB, HOOK_SECRET))?.trim());
+  const quando = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "");
+  const estado = (c: { sent_at: number | null; send_error: string | null }) =>
+    c.sent_at ? '<span class="st sent">enviado</span>' : c.send_error ? `<span class="st failed" title="${esc(c.send_error)}">falhou</span>` : '<span class="st">na fila</span>';
+
+  const tabela = linhas.length
+    ? `<div class="au-cols" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px;padding:0 20px 8px;color:var(--mut);font-size:12px">
+<div>Nome</div><div>Telefone</div><div>E-mail</div><div>Automação</div><div>Quando</div><div>Webhook</div></div>
+${linhas
+  .map(
+    (c) => `<div class="au-row" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px">
+<div class="t">${esc(c.name ?? "—")}${c.username ? `<div class="s">@${esc(c.username)}</div>` : ""}</div>
+<div>${esc(c.phone ?? "")}</div><div>${esc(c.email ?? "—")}</div>
+<div class="s">${esc(c.automation ?? "—")}</div><div class="s">${quando(c.done_at)}</div><div>${estado(c)}</div></div>`,
+  )
+  .join("")}`
+    : '<p class="hint" style="padding:0 20px 20px">Nenhum contato ainda. Ponha um nó <b>Pedir contato</b> numa automação e publique: quem responder aparece aqui.</p>';
+
+  return page(
+    "Contacts",
+    `${saved === "hook" ? '<div class="card"><p class="hint">Webhook salvo.</p></div>' : ""}
+${saved === "ok" ? '<div class="card"><p class="hint">O teste chegou na sua ferramenta.</p></div>' : ""}
+${saved && saved !== "hook" && saved !== "ok" ? `<div class="card"><p class="hint">O teste não passou: ${esc(saved)}</p></div>` : ""}
+<div class="card"><div class="ph"><div><h2>${n.total} contato${n.total === 1 ? "" : "s"}</h2><p>${n.enviados} entregues no webhook${n.falhando ? ` · ${n.falhando} falhando` : ""}</p></div></div></div>
+<div class="card"><div class="ph"><div><h2>Contatos capturados</h2><p>Quem deu nome e telefone nas suas automações.</p></div>${
+      linhas.length ? '<a href="/admin/contatos.csv" download>Baixar CSV</a>' : ""
+    }</div>${tabela}</div>
+<div class="card"><div class="ph"><div><h2>Webhook</h2><p>Cada contato capturado é enviado para este endereço assim que a conversa termina. Serve para a sua ferramenta de SMS, CRM ou planilha.</p></div></div>
+<form method="post" action="/admin/contatos/webhook">
+<label>Endereço (https)</label><input type="url" name="url" value="${url}" maxlength="500" placeholder="https://suaferramenta.com/webhook/smartchat">
+<label style="margin-top:14px">Segredo de assinatura (opcional)</label><input name="secret" type="password" maxlength="200" placeholder="${temSegredo ? "•••••••• (já salvo, deixe vazio para manter)" : "deixe vazio para não assinar"}">
+<p class="hint">Com segredo, cada POST leva <code>X-SmartChat-Signature: sha256=&lt;hex&gt;</code> — o HMAC-SHA256 do corpo. Sua ferramenta confere e sabe que veio de você.</p>
+<div class="opt"><div></div><button style="margin:0">Salvar</button></div></form>
+<form method="post" action="/admin/contatos/webhook" style="padding:0 20px 20px"><input type="hidden" name="testar" value="1"><button class="ghost" style="margin:0">Enviar um teste</button></form>
+<p class="hint" style="padding:0 20px 20px">O corpo é assim:</p>
+<pre style="margin:0 20px 20px;padding:12px;background:var(--soft);border-radius:8px;overflow-x:auto;font-size:12px">{
+  "event": "contato.capturado",
+  "nome": "João Viola",
+  "telefone": "+244923000000",
+  "email": null,
+  "instagram": "jviola.oficial",
+  "automacao": "Promo de Natal",
+  "automacao_id": 4,
+  "capturado_em": "2026-12-09T14:30:00.000Z"
+}</pre>
+<p class="hint" style="padding:0 20px 20px">Falhou? Fica na fila e é tentado de novo pelo cron, até 6 vezes. Uma ferramenta fora do ar não faz você perder contato.</p></div>`,
+    "admin",
+    env,
+    { title: "Contatos capturados" },
+  );
+}
+
 const scriptText = async (env: Env) => {
   const t = await trainedScript(env.DB);
   return t.prompt + t.knowledge;
@@ -910,6 +971,29 @@ export async function consoleRoute(env: Env, req: Request, pathname: string, who
     if (!(f instanceof File)) return Response.json({ ok: false, why: "Nenhum arquivo enviado." }, { status: 400 });
     const r = await putImage(env.MEDIA, f, new URL(req.url).origin);
     return Response.json(r, { status: r.ok ? 200 : 400 });
+  }
+  if (pathname === "/admin/contatos") {
+    if (who !== "admin") return forbidden;
+    return capturasPage(env, url.searchParams.get("ok"));
+  }
+  if (pathname === "/admin/contatos.csv") {
+    if (who !== "admin") return forbidden;
+    return new Response(toCsv(await allCaptures(env.DB, 5000)), {
+      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${csvName("todos", now)}"`, "Cache-Control": "no-store" },
+    });
+  }
+  if (pathname === "/admin/contatos/webhook" && req.method === "POST") {
+    if (who !== "admin") return forbidden;
+    const f = await req.formData();
+    if (f.get("testar")) {
+      const erro = await testHook(env.DB);
+      return to(`/admin/contatos?ok=${encodeURIComponent(erro ?? "ok")}`);
+    }
+    await db.setSetting(env.DB, HOOK_URL, String(f.get("url") ?? "").trim().slice(0, 500));
+    // Vazio mantém o segredo que já está lá: o campo nunca mostra o valor de volta.
+    const seg = String(f.get("secret") ?? "").trim();
+    if (seg) await db.setSetting(env.DB, HOOK_SECRET, seg.slice(0, 200));
+    return to("/admin/contatos?ok=hook");
   }
   if (pathname === "/admin/settings/links" && req.method === "POST") {
     if (who !== "admin") return forbidden;

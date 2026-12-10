@@ -1,6 +1,7 @@
 import { refreshProfiles } from "./profiles";
 import { syncRecent } from "./sync";
 import { expireStale } from "./capture_store";
+import { flushHooks } from "./capture_hook";
 import { script } from "./training";
 import { DISCLOSURE, discloseOn, AUTOPILOT_MAX_DELAY_MS, clearOutgoing, leadsNeedingFollowUp, lockLead, markOutgoing, resumeManualPauses, scheduleFollowUp, unlockLead } from "./autonomy";
 import { decide, FOLLOW_UP_ASK, type Decision } from "./brain";
@@ -329,6 +330,9 @@ export async function tick(env: Env, now: number): Promise<void> {
   // Pergunta de captura sem resposta além da janela de 24h: o Instagram não deixa reperguntar, então encerra em vez
   // de deixar a pessoa presa a uma captura aberta que bloquearia a próxima.
   await expireStale(env.DB, now);
+  // Entrega no webhook o que a captura fechou. Fora da conversa de propósito: a pessoa não espera a
+  // ferramenta de terceiro responder, e uma indisponibilidade lá não faz perder contato aqui.
+  await flushHooks(env.DB, now);
   await settleStuckSends(env, now);
   await env.DB.prepare(`DELETE FROM outbox WHERE created_at < ?1`).bind(now - db.WINDOW_MS).run();
   await pruneMediaCache(env.DB, now);

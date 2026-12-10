@@ -22,6 +22,8 @@ export interface Capture {
   asked_at: number | null;
   created_at: number;
   done_at: number | null;
+  sent_at: number | null;
+  send_error: string | null;
 }
 
 export const MAX_TRIES = 2; // erra duas vezes e o fluxo segue, em vez de prender a pessoa num laço
@@ -128,3 +130,18 @@ export function csvName(automation: string | null, now: number): string {
 
 export const capturesOf = async (d1: D1Database, triggerId: number): Promise<Capture[]> =>
   (await d1.prepare(`SELECT * FROM captures WHERE trigger_id = ?1 AND done_at IS NOT NULL AND phone IS NOT NULL ORDER BY done_at`).bind(triggerId).all<Capture>()).results;
+
+// Todos os contatos capturados, mais recentes primeiro. Alimenta a página Contatos capturados e o CSV geral.
+export const allCaptures = async (d1: D1Database, limit = 500): Promise<Capture[]> =>
+  (await d1.prepare(`SELECT * FROM captures WHERE done_at IS NOT NULL AND phone IS NOT NULL ORDER BY done_at DESC LIMIT ?1`).bind(limit).all<Capture>()).results;
+
+export const captureCounts = async (d1: D1Database): Promise<{ total: number; enviados: number; falhando: number }> => {
+  const r = await d1
+    .prepare(
+      `SELECT count(*) total, SUM(CASE WHEN sent_at IS NOT NULL THEN 1 ELSE 0 END) enviados,
+              SUM(CASE WHEN sent_at IS NULL AND send_error IS NOT NULL THEN 1 ELSE 0 END) falhando
+       FROM captures WHERE done_at IS NOT NULL AND phone IS NOT NULL`,
+    )
+    .first<{ total: number; enviados: number | null; falhando: number | null }>();
+  return { total: r?.total ?? 0, enviados: r?.enviados ?? 0, falhando: r?.falhando ?? 0 };
+};
