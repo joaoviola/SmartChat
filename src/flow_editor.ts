@@ -1116,6 +1116,10 @@ function prune() {
     var ps = ["next"];
     if (n.kind === "message") { n.data.bubbles.forEach(function (b) { b.buttons.forEach(function (x) { if (x.url === undefined) ps.push(x.id); }); }); n.data.quick_replies.forEach(function (q) { ps.push(q.id); }); }
     if (n.kind === "condition") ps = ["yes", "no"];
+    // Pedir contato não tem "next": sai por capturado ou desistiu. Sem isto a ligação some assim que é feita.
+    if (n.kind === "collect") ps = ["captured", "skipped"];
+    // Carrossel: cada cartão com botão de próximo passo é uma porta, como os botões da mensagem.
+    if (n.kind === "image") (n.data.cards || []).forEach(function (c) { if (c.button && c.button.url === undefined) ps.push(c.button.id); });
     if (n.kind === "randomizer") ps = n.data.variants.map(function (v) { return v.id; });
     ps.forEach(function (p) { ok[n.id + " " + p] = 1; });
   });
