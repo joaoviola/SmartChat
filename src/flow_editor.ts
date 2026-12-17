@@ -119,25 +119,25 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
 .nd .add-trig{color:var(--pri);font-weight:600;padding:2px 2px 8px;cursor:pointer}
 .nd .bb{background:var(--soft);border-radius:14px;padding:9px 12px;margin:0 0 8px}
 /* Carrossel: cartoes lado a lado, como a pessoa ve no Instagram, e nao empilhados. */
-.nd .car,.fe-pan .car{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.nd .car,.fe-pn .car{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
 .nd .car{cursor:grab;scrollbar-width:none;touch-action:pan-y;user-select:none}
 .nd .car::-webkit-scrollbar{display:none}
 .nd .car img{pointer-events:none}
-.nd .car::-webkit-scrollbar,.fe-pan .car::-webkit-scrollbar{height:6px}
-.nd .car::-webkit-scrollbar-thumb,.fe-pan .car::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+.nd .car::-webkit-scrollbar,.fe-pn .car::-webkit-scrollbar{height:6px}
+.nd .car::-webkit-scrollbar-thumb,.fe-pn .car::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
 .nd .cd{flex:0 0 150px;scroll-snap-align:start;background:var(--soft);border-radius:14px;overflow:hidden}
-.fe-pan .cd{flex:0 0 210px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
-.fe-pan .cd .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--mut);font-size:12px}
-.fe-pan .cd .hd button{margin:0 0 0 auto;padding:0 6px;min-width:0}
-.fe-pan .cd .hd button+button{margin-left:2px}
-.fe-pan .cd .hd button[disabled]{opacity:.3}
+.fe-pn .cd{flex:0 0 210px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel)}
+.fe-pn .cd .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--mut);font-size:12px}
+.fe-pn .cd .hd button{margin:0 0 0 auto;padding:0 6px;min-width:0}
+.fe-pn .cd .hd button+button{margin-left:2px}
+.fe-pn .cd .hd button[disabled]{opacity:.3}
 .nd .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
 /* No painel a imagem é só confirmação de que anexou: miniatura numa linha. A prévia de verdade é o cartão no
    canvas, que já mostra o 1:1 como a pessoa vai ver. Prévia grande aqui empurra os campos para fora da tela. */
-.fe-pan .anex{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
-.fe-pan .anex img{width:40px;height:40px;flex:none;border-radius:6px;object-fit:cover;display:block}
-.fe-pan .anex .t{font-size:13px;line-height:18px;min-width:0;flex:1}
-.fe-pan .anex .s{color:var(--mut);font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe-pn .anex{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.fe-pn .anex img{width:40px;height:40px;flex:none;border-radius:6px;object-fit:cover;display:block}
+.fe-pn .anex .t{font-size:13px;line-height:18px;min-width:0;flex:1}
+.fe-pn .anex .s{color:var(--mut);font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nd .cd .cx{padding:12px 12px 10px}
 .nd .cd .cx .tx{margin:0 0 2px;font-weight:600}
 .nd .cd .cx .ln{margin:0}
@@ -192,8 +192,8 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
      88% da altura visível, rola por dentro e respeita a faixa do iPhone. 100dvh acompanha o teclado abrindo. */
   .fe-pn{top:auto;left:0;width:auto;height:88dvh;max-height:88dvh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.15);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
   /* A tira do carrossel precisa poder deslizar no toque sem o painel roubar o gesto. */
-  .fe-pan .car{touch-action:pan-x}
-  .fe-pan .cd{flex:0 0 min(78vw,260px)}
+  .fe-pn .car{touch-action:pan-x}
+  .fe-pn .cd{flex:0 0 min(78vw,260px)}
   .fe-add{top:auto;bottom:20px;right:62px}
 }`;
 
