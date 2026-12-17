@@ -567,7 +567,7 @@ function collectForm(n) {
 }
 function collectFields(n) {
   var d = n.data, out = [];
-  out.push(h("p", { class: "hint", text: "A DM do Instagram nao tem formulario: o fluxo pergunta e a pessoa responde na conversa. O telefone e normalizado para +244 (Angola); numero de outro pais passa se vier com o codigo." }));
+  out.push(h("p", { class: "hint", text: "As perguntas saem UMA DE CADA VEZ: a seguinte so vai depois da pessoa responder a anterior. Nao caem juntas. O telefone e normalizado para +244 (Angola); numero de outro pais passa se vier com o codigo." }));
   out.push(lbl("Pergunta do nome"));
   out.push(inp(d.ask_name, function (v) { d.ask_name = v; }, { rows: 2, maxlength: 300 }));
   out.push(lbl("Pergunta do telefone"));
@@ -715,9 +715,14 @@ function card(n) {
   } else if (n.kind === "collect") {
     var cap = st.ports || {};
     body.push(statsRow([[fmt(sent), "Perguntou"], [fmt(cap.captured), "Capturou"]]));
-    body.push(h("div", { class: "bb" }, h("div", { class: "tx", text: d.ask_name || "pergunta do nome" })));
-    body.push(h("div", { class: "bb" }, h("div", { class: "tx", text: d.ask_phone || "pergunta do telefone" })));
-    if (d.ask_email) body.push(h("div", { class: "bb" }, h("div", { class: "tx", text: d.ask_email })));
+    // Numerado e com "espera a resposta" entre as bolhas: no canvas elas ficam juntas, mas saem uma de cada vez.
+    var passo = function (n, txt) {
+      body.push(h("div", { class: "bb" }, [h("small", { class: "ln", text: n + "ª pergunta" }), h("div", { class: "tx", text: txt })]));
+      body.push(h("div", { class: "ln" }, h("small", { text: "↓ espera a pessoa responder" })));
+    };
+    passo(1, d.ask_name || "pergunta do nome");
+    passo(2, d.ask_phone || "pergunta do telefone");
+    if (d.ask_email) passo(3, d.ask_email);
     body.push(h("div", { class: "br" }, [h("span", null, ["Capturado ", h("small", { text: fmt(cap.captured) })]), port(n.id, "captured")]));
     body.push(h("div", { class: "br" }, [h("span", null, ["Desistiu ", h("small", { text: fmt(cap.skipped) })]), port(n.id, "skipped")]));
   } else if (n.kind === "image") {

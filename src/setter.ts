@@ -1,5 +1,6 @@
 import { refreshProfiles } from "./profiles";
 import { syncRecent } from "./sync";
+import { hasBlank } from "./ready";
 import { expireStale } from "./capture_store";
 import { flushHooks } from "./capture_hook";
 import { script } from "./training";
@@ -223,6 +224,14 @@ export async function sendDraft(env: Env, draft: db.Draft, now: number, edited?:
     return;
   }
   const bubbles = edited ?? (JSON.parse(draft.bubbles) as string[]);
+  // O roteiro ainda tem lacuna: o modelo escreveu "<<FILL: ...>>" numa bolha. Isso nunca pode chegar num cliente,
+  // então em vez de enviar, repassa para o dono. É esta trava que torna seguro o interruptor da IA ficar livre.
+  if (hasBlank(bubbles)) {
+    await db.setDraftStatus(env.DB, draft.id, "expired");
+    await db.setLeadStatus(env.DB, draft.subscriber_id, "paused");
+    console.error(`setter: roteiro incompleto (<<FILL>>) na conversa ${draft.subscriber_id}: repassado em vez de enviado`);
+    return;
+  }
   const disclose = Boolean(opts.auto && bubbles.length && !lead.disclosed_at) && (await discloseOn(env.DB));
   if (bubbles.length) {
     const out = await fillTracked(env, draft.subscriber_id, bubbles, now);

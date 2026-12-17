@@ -15,7 +15,7 @@ import { COMMUNITY, skoolLinkSql } from "./brand";
 import { midKey, react } from "./meta";
 import { flowChart } from "./flowchart";
 import { waitingLeads } from "./health";
-import { aiBlocker } from "./ready";
+import { aiBlocker, canSwitchAi } from "./ready";
 import { addDoc, block as kbBlock, docs as kbDocs, fetchPage, removeDoc, BUDGET_CHARS as KB_BUDGET, DOC_TYPES as KB_TYPES } from "./knowledge_base";
 import { allCaptures, captureCounts, csvName, toCsv } from "./capture_store";
 import { HOOK_ON, HOOK_SECRET, HOOK_URL, testHook } from "./capture_hook";
@@ -203,17 +203,18 @@ export async function aiPage(env: Env, who: Role, range: Range, now: number, sav
   // No script or no API key yet: the switch says what's missing and can't be turned on (turning off always works).
   const t = await trainedScript(env.DB);
   const blocker = aiBlocker(env, t.prompt + t.knowledge);
-  const canSwitch = aiOn || !blocker;
+  // Pode ligar com chave; o roteiro incompleto não trava o botão, trava o envio (hasBlank em setter.ts).
+  const canSwitch = aiOn || canSwitchAi(env);
   return page(
     "AI",
     `<div class="card aisw"><div><h2>Respostas da IA ${aiOn ? "ligadas" : "desligadas"}</h2><p class="sub">${
       blocker && !aiOn
-        ? `${esc(blocker)} O resto funciona sem ela: as automações rodam e você responde pela Caixa de entrada. <a href="/admin/ai/treinar">Treinar a IA</a>`
+        ? `${esc(blocker)} Você pode ligar mesmo assim: enquanto houver lacuna, a IA repassa a conversa para você em vez de mandar texto incompleto. <a href="/admin/ai/treinar">Treinar a IA</a>`
         : aiOn
           ? "A IA responde as DMs sozinha em segundos, na sua voz, seguindo seu script."
           : "A IA não escreve nada. As automações continuam rodando e você responde pela Caixa de entrada. Você pode ligá-la em uma conversa específica de dentro dela."
     }</p></div>
-<form method="post" action="/admin/ai"><button type="${who === "admin" && canSwitch ? "submit" : "button"}" aria-pressed="${aiOn}"${canSwitch ? "" : " disabled"}>${aiOn ? "Desligar" : canSwitch ? "Ligar" : "Ainda não configurada"}<span class="tog${aiOn ? " on" : ""}"></span></button></form></div>
+<form method="post" action="/admin/ai"><button type="${who === "admin" && canSwitch ? "submit" : "button"}" aria-pressed="${aiOn}"${canSwitch ? "" : " disabled"}>${aiOn ? "Desligar" : canSwitch ? "Ligar" : "Falta a chave"}<span class="tog${aiOn ? " on" : ""}"></span></button></form></div>
 <div class="stats">${[
       stat(conversations, "Conversas", "users"),
       stat(aiSent, "Mensagens enviadas pela IA", "bot", who === "admin" ? `US$ ${spend.toFixed(2)} em IA · ${label}` : label),
@@ -963,7 +964,7 @@ export async function consoleRoute(env: Env, req: Request, pathname: string, who
   if (pathname === "/admin/ai" && req.method === "POST") {
     if (who !== "admin") return forbidden;
     const c = await getConfig(env);
-    if (!c.autopilot && aiBlocker(env, await scriptText(env))) return Response.redirect(new URL("/admin/ai", req.url).toString(), 303); // the page says what's missing
+    if (!c.autopilot && !canSwitchAi(env)) return Response.redirect(new URL("/admin/ai", req.url).toString(), 303); // sem chave não há o que ligar
     await saveConfig(env.DB, { ...c, autopilot: !c.autopilot });
     return Response.redirect(new URL(req.headers.get("Referer") ?? "/admin/ai", req.url).toString(), 303);
   }

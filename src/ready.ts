@@ -15,3 +15,11 @@ export function aiBlocker(env: { ANTHROPIC_API_KEY?: string }, script: string = 
   if (!env.ANTHROPIC_API_KEY) return "A IA precisa de uma chave da Anthropic. Ponha ANTHROPIC_API_KEY no .env e rode `npm run setup`.";
   return null;
 }
+
+// O interruptor da IA é do dono, não do roteiro. Ele pode ligar assim que houver chave — o que não pode é uma
+// lacuna `<<FILL>>` chegar na DM de um cliente, e isso é barrado no envio (src/setter.ts), que é o lugar certo:
+// a trava fica no que sai, não no botão. Com o roteiro pela metade a IA repassa para você em vez de mandar lixo.
+export const canSwitchAi = (env: { ANTHROPIC_API_KEY?: string }): boolean => Boolean(env.ANTHROPIC_API_KEY);
+
+// Uma bolha com lacuna por preencher nunca sai. É o que torna seguro deixar o dono ligar quando quiser.
+export const hasBlank = (texts: string[]): boolean => texts.some((t) => /<<FILL/.test(t));

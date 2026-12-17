@@ -417,6 +417,10 @@ async function sendFlowImage(
 // Uma pergunta da captura. Texto puro: botão aqui atrapalharia, porque a resposta tem que ser digitada.
 async function sendFlowText(env: FlowEnv, token: string, leadId: string, triggerId: number, nodeId: string, text: string, now: number): Promise<void> {
   if (!text.trim()) return;
+  // Pontinhos de "digitando" antes de cada pergunta. Sem isso a resposta sai no mesmo segundo em que a pessoa
+  // escreveu, o que num pedido de telefone soa a robô interrogando — e é justamente aí que ela desiste.
+  await senderAction(token, leadId, "typing_on").catch(() => {});
+  await pace.sleep(Math.min(1800, 400 + text.length * 22));
   await markOutgoing(env.DB, leadId, [text], now);
   const res = await post(token, { id: leadId }, { text });
   await env.DB.prepare(`INSERT INTO flow_sends (trigger_id, node_id, part, subscriber_id, status, mid, created_at) VALUES (?1, ?2, 0, ?3, 'sent', ?4, ?5)`)

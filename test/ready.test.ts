@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeD1 } from "./d1shim";
 import * as db from "../src/db";
 import worker from "../src/index";
-import { aiBlocker } from "../src/ready";
+import { aiBlocker, canSwitchAi, hasBlank } from "../src/ready";
 import { getConfig } from "../src/settings";
 import { draftFor, type Env } from "../src/setter";
 
@@ -42,7 +42,7 @@ describe("the AI needs a script and a key before it can run", () => {
 
     const page = await (await worker.fetch(new Request("https://x/admin/ai", { headers: auth }), env, ctx)).text();
     expect(page).toContain("Respostas da IA desligadas");
-    expect(page).toContain("Ainda não configurada");
+    expect(page).toContain("Falta a chave");
     expect(page).toContain("chave da Anthropic");
 
     const flip = await worker.fetch(new Request("https://x/admin/ai", { method: "POST", headers: auth }), env, ctx);
@@ -63,5 +63,20 @@ describe("the AI needs a script and a key before it can run", () => {
     expect(page).toContain("Desligar");
     await worker.fetch(new Request("https://x/admin/ai", { method: "POST", headers: auth }), env, ctx);
     expect((await getConfig(env)).autopilot).toBe(false);
+  });
+});
+
+describe("o interruptor é do dono, a trava é no envio", () => {
+  it("lets the owner switch the AI on as soon as there is a key, script finished or not", () => {
+    expect(canSwitchAi({ ANTHROPIC_API_KEY: "k" })).toBe(true); // mesmo com roteiro pela metade
+    expect(canSwitchAi({ ANTHROPIC_API_KEY: "" })).toBe(false);
+    expect(canSwitchAi({})).toBe(false);
+  });
+
+  it("catches a bubble that still carries a blank, which is what must never reach a customer", () => {
+    expect(hasBlank(["oi, tudo bem?"])).toBe(false);
+    expect(hasBlank(["eu sou <<FILL: seu nome completo>>"])).toBe(true);
+    expect(hasBlank(["oi", "o preço é <<FILL: o preço>>"])).toBe(true); // basta uma bolha
+    expect(hasBlank([])).toBe(false);
   });
 });
