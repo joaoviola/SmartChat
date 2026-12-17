@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { buildImage } from "../src/flows";
 import { validate, type Graph, type ImageData } from "../src/graph";
+import { TEMPLATES } from "../src/admin_flows";
 
 const card = (over: Partial<{ id: string; url: string; title: string; subtitle: string; button: unknown }> = {}) => ({
   id: "c1",
@@ -65,5 +66,26 @@ describe("nó de imagem", () => {
     expect(validate(graph(data(card({ title: "a" }), card({ id: "c2", title: "" })))).join(" ")).toContain("cada cartão precisa de um título");
     expect(validate(graph(data(card({ title: "", button: { id: "b", title: "" } })))).join(" ")).toContain("botão precisa de um título");
     expect(validate(graph(data(card())))).toEqual([]); // uma imagem sozinha, sem título, é válida
+  });
+});
+
+// Um modelo que não passa na validação só aparece quando o dono clica em Publicar e leva um erro na cara.
+describe("modelos de automação", () => {
+  it("every shipped template publishes without complaints", () => {
+    for (const [chave, t] of Object.entries(TEMPLATES)) {
+      if (chave === "blank") continue; // o em branco é um rascunho de propósito: falta o texto
+      expect(validate(t.graph()), `o modelo "${t.name}" não passa na validação`).toEqual([]);
+    }
+  });
+
+  it("wires the follow-up and capture templates to the right exits", () => {
+    const fu = TEMPLATES.followup2.graph();
+    // O segundo follow-up só acontece para quem NÃO respondeu: sai pelo "next", não pelo botão.
+    expect(fu.edges).toContainEqual({ from: "m2", port: "next", to: "d2" });
+    expect(fu.edges).toContainEqual({ from: "m2", port: "sim", to: "k1" });
+
+    const c = TEMPLATES.contato.graph();
+    // As duas saídas da captura têm destino: sem isso quem desiste fica no vazio.
+    expect(c.edges.filter((e) => e.from === "k1").map((e) => e.port).sort()).toEqual(["captured", "skipped"]);
   });
 });

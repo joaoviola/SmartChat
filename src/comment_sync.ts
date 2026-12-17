@@ -40,7 +40,7 @@ export async function syncComments(env: Env, now: number): Promise<number> {
   const media = new Set(triggers.map((t) => t.media_id).filter((m): m is string => Boolean(m) && m !== NEXT_POST)); // a waiting Next Post has no post yet
   if (triggers.some((t) => !t.media_id)) {
     const recent = await graph<{ data: { id: string }[] }>(`/me/media?fields=id&limit=${RECENT_POSTS}`, { headers: { Authorization: `Bearer ${token}` } });
-    for (const m of recent.data) media.add(m.id);
+    for (const m of (recent.data ?? [])) media.add(m.id); // a Meta pode devolver sem `data`: ver src/sync.ts
   }
   const me = await db.getSetting(env.DB, "ig_account_id");
   const from = since - OVERLAP_MS;
@@ -52,7 +52,7 @@ export async function syncComments(env: Env, now: number): Promise<number> {
     for (let page = 0; url && page < 10; page++) {
       const res: { data: RawComment[]; paging?: { next?: string } } = await graph(url, { headers: { Authorization: `Bearer ${token}` } });
       let older = false;
-      for (const c of res.data) {
+      for (const c of (res.data ?? [])) {
         const at = Date.parse(c.timestamp ?? "");
         if (!Number.isFinite(at) || at < from) {
           older = true;

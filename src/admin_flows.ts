@@ -352,6 +352,65 @@ export const TEMPLATES: Record<string, { name: string; emoji: string; desc: stri
     desc: "Agradeça quem te menciona no Story.",
     graph: () => tg("mention", "*", [msg("m1", 380, 0, [{ text: "valeu pela menção 🙏 significa muito" }])], [["trigger", "next", "m1"]]),
   },
+  followup: {
+    name: "Follow-up: lembrete em 1 hora",
+    emoji: "⏰",
+    desc: "Manda o link, espera uma hora e cutuca quem ficou quieto. Dentro da janela de 24h.",
+    graph: () =>
+      tg(
+        "dm",
+        "GUIA",
+        [
+          msg("m1", 380, 0, [{ text: "aqui está 👇", buttons: [{ id: "open", title: "Abrir", url: "{{SKOOL_LINK}}" }] }]),
+          { id: "d1", kind: "delay", x: 760, y: 0, data: { seconds: 3600 } },
+          msg("m2", 1140, 0, [{ text: "deu pra dar uma olhada? me conta o que achou" }]),
+        ],
+        [["trigger", "next", "m1"], ["m1", "next", "d1"], ["d1", "next", "m2"]],
+      ),
+  },
+  followup2: {
+    name: "Follow-up: duas cutucadas e captura",
+    emoji: "📈",
+    desc: "Link, lembrete em 1h, segundo em 4h, e quem responder entra na captura de contato.",
+    graph: () =>
+      tg(
+        "dm",
+        "GUIA",
+        [
+          msg("m1", 380, 0, [{ text: "aqui está 👇", buttons: [{ id: "open", title: "Abrir", url: "{{SKOOL_LINK}}" }] }]),
+          { id: "d1", kind: "delay", x: 760, y: 0, data: { seconds: 3600 } },
+          msg("m2", 1140, 0, [{ text: "conseguiu ver? qualquer dúvida é só falar", buttons: [{ id: "sim", title: "Quero falar" }] }]),
+          { id: "d2", kind: "delay", x: 1520, y: 180, data: { seconds: 14400 } },
+          msg("m3", 1900, 180, [{ text: "última de mim por hoje 🙂 se fizer sentido, tô por aqui" }]),
+          { id: "k1", kind: "collect", x: 1520, y: -200, data: { ask_name: "fechou! como posso te chamar?", ask_phone: "perfeito! e qual o seu WhatsApp?", ask_email: "", thanks: "anotado, {{nome}}! já te chamo por lá" } },
+        ],
+        [
+          ["trigger", "next", "m1"],
+          ["m1", "next", "d1"],
+          ["d1", "next", "m2"],
+          ["m2", "next", "d2"],
+          ["d2", "next", "m3"],
+          ["m2", "sim", "k1"],
+        ],
+      ),
+  },
+  contato: {
+    name: "Pedir contato e repassar",
+    emoji: "📇",
+    desc: "Pede nome e WhatsApp pela conversa e, quem der, vai para o seu webhook e para a IA.",
+    graph: () =>
+      tg(
+        "dm",
+        "FALAR",
+        [
+          msg("m1", 380, 0, [{ text: "opa! deixa eu pegar seus dados rapidinho pra te atender direito" }]),
+          { id: "k1", kind: "collect", x: 760, y: 0, data: { ask_name: "como posso te chamar?", ask_phone: "perfeito! e qual o seu WhatsApp?", ask_email: "", thanks: "fechou, {{nome}}! já anotei aqui" } },
+          act("a1", 1140, -120, [{ type: "add_tag", value: "lead-quente" }, { type: "handoff", value: "" }]),
+          msg("m2", 1140, 180, [{ text: "tranquilo! qualquer coisa é só me chamar por aqui" }]),
+        ],
+        [["trigger", "next", "m1"], ["m1", "next", "k1"], ["k1", "captured", "a1"], ["k1", "skipped", "m2"]],
+      ),
+  },
   blank: {
     name: "Automação sem título",
     emoji: "✨",

@@ -238,6 +238,7 @@ var KINDS = {
   delay: { t: "Atraso Inteligente", d: "Espera e continua", ic: "clock" },
   condition: { t: "Condição", d: "Divide por etiqueta, estágio, palavra-chave, seguir", ic: "split" },
   action: { t: "Ações", d: "Etiqueta, estágio, pausa, repasse para a IA", ic: "bolt" },
+  goto: { t: "Continuar noutra automação", d: "Pega o fluxo e segue na sequência de outra", ic: "automations" },
   randomizer: { t: "Sorteio", d: "Teste A/B", ic: "shuffle" }
 };
 var SRC = {
@@ -1083,11 +1084,16 @@ function blank(kind) {
     case "delay": return { seconds: 3600 };
     case "condition": return { match: "all", rules: [{ field: "tag", op: "is", value: "" }] };
     case "action": return { actions: [{ type: "add_tag", value: "" }] };
+    // Atalho do seletor: é um nó de Ações já preenchido, não um kind novo — a lógica de iniciar outra
+    // automação já existe no runtime, e duplicá-la só criaria um segundo caminho para manter.
+    case "goto": return { actions: [{ type: "start_automation", value: "" }] };
     case "randomizer": return { variants: [{ id: rid("v"), label: "A", weight: 50 }, { id: rid("v"), label: "B", weight: 50 }] };
   }
 }
 function addNode(kind, at, link) {
-  var n = { id: rid("n"), kind: kind, x: Math.round(at.x), y: Math.round(at.y), data: blank(kind) };
+  var data = blank(kind);
+  if (kind === "goto") kind = "action"; // o atalho vira o nó de Ações de verdade
+  var n = { id: rid("n"), kind: kind, x: Math.round(at.x), y: Math.round(at.y), data: data };
   G.nodes.push(n);
   if (link) G.edges = G.edges.filter(function (e) { return !(e.from === link.from && e.port === link.port); }).concat([{ from: link.from, port: link.port, to: n.id }]);
   sel = n.id;

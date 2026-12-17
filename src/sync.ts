@@ -110,7 +110,9 @@ export async function syncRecent(env: Env, now: number): Promise<number> {
       return syncRecent(env, now);
     }
     let reachedOld = false;
-    for (const c of page.data) {
+    // A Meta nem sempre devolve `data`: página vazia, resposta de erro com forma diferente, ou o fim da paginação
+    // sem o campo. Sem o `?? []` isso vira "page.data is not iterable" e derruba o sync inteiro daquele minuto.
+    for (const c of page.data ?? []) {
       const updated = Date.parse(c.updated_time);
       if (updated < watermark - OVERLAP_MS) {
         reachedOld = true;
