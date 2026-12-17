@@ -131,7 +131,13 @@ dialog.fe-dlg::backdrop{background:rgba(0,0,0,.45)}
 .fe-pan .cd .hd button{margin:0 0 0 auto;padding:0 6px;min-width:0}
 .fe-pan .cd .hd button+button{margin-left:2px}
 .fe-pan .cd .hd button[disabled]{opacity:.3}
-.nd .cd img,.fe-pan .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+.nd .cd img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+/* No painel a imagem é só confirmação de que anexou: miniatura numa linha. A prévia de verdade é o cartão no
+   canvas, que já mostra o 1:1 como a pessoa vai ver. Prévia grande aqui empurra os campos para fora da tela. */
+.fe-pan .anex{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.fe-pan .anex img{width:40px;height:40px;flex:none;border-radius:6px;object-fit:cover;display:block}
+.fe-pan .anex .t{font-size:13px;line-height:18px;min-width:0;flex:1}
+.fe-pan .anex .s{color:var(--mut);font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nd .cd .cx{padding:12px 12px 10px}
 .nd .cd .cx .tx{margin:0 0 2px;font-weight:600}
 .nd .cd .cx .ln{margin:0}
@@ -606,8 +612,16 @@ function imageForm(n) {
       hd.appendChild(h("button", { class: "lnk", title: "Mover para frente", disabled: i === d.cards.length - 1, onclick: function () { move(i, i + 1); } }, "→"));
     }
     cd.appendChild(h("div", { class: "rw" }, [hd, RO || d.cards.length < 2 ? null : xBtn(function () { d.cards.splice(i, 1); }, "Remover este cartao")]));
-    if (c.url) cd.appendChild(h("img", { src: c.url, alt: "", style: "border-radius:8px;margin-bottom:14px" }));
-    if (!RO) {
+    if (c.url) {
+      var curta = c.url.replace(/^https?:\/\/[^/]+\//, "").slice(0, 34);
+      cd.appendChild(h("div", { class: "anex" }, [
+        h("img", { src: c.url, alt: "" }),
+        h("div", { class: "t" }, [h("div", null, "Imagem anexada"), h("div", { class: "s", text: curta })]),
+        RO ? null : h("button", { class: "lnk", title: "Remover a imagem deste cartão", onclick: function () { c.url = ""; renderPanel(); changed(true); } }, "Remover")
+      ]));
+    }
+    // Com imagem já anexada, escolher arquivo e colar endereço viram ruído: troque pelo Remover acima.
+    if (!RO && !c.url) {
       var status = h("p", { class: "hint", text: "" });
       var file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
       file.onchange = function () {
