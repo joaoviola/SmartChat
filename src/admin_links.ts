@@ -10,6 +10,7 @@ import { esc, page, type Role } from "./admin";
 import type { Env } from "./setter";
 import { barRow, CHART_JS, lineChart } from "./charts";
 import { qrSvg } from "./qr";
+import { icon } from "./theme";
 import {
   archiveLink,
   clicksByDay,
@@ -86,6 +87,9 @@ const CSS = `<style>
 .lk-b{height:30px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--mut);font:600 12px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
 .lk-b:hover{color:var(--ink);border-color:var(--mut)}
 .lk-b.dan:hover{color:var(--red);border-color:var(--red)}
+.lk-i{width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.lk-i:hover{color:var(--pri);border-color:var(--pri)}
+.lk-i.ok{color:var(--green);border-color:var(--green)}
 .ed{height:38px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);padding:0 12px;font:inherit;width:100%}
 .ed:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px rgba(0,100,224,.18)}
 .lk-new{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end;padding:0 20px 20px}
@@ -103,29 +107,38 @@ const CSS = `<style>
 }
 </style>`;
 
-const COLS = "grid-template-columns:minmax(0,2fr) 90px 110px minmax(0,auto)";
+const COLS = "grid-template-columns:minmax(0,2fr) 76px 100px minmax(0,auto)";
+
+// Os três de sempre: copiar o endereço, baixar o QR, ver os números. Ícone com `title` e `aria-label`, porque
+// um botão só com desenho não diz nada a quem usa leitor de tela.
+const ferramentas = (code: string, curto: string) => `<button class="lk-i" data-copy="https://${esc(curto)}" title="Copiar o link" aria-label="Copiar o link">${icon("copy", 16, 1.8)}</button>
+<a class="lk-i" href="/admin/links/qr.svg?code=${encodeURIComponent(code)}" download="qr-${esc(code)}.svg" title="Baixar o código QR" aria-label="Baixar o código QR">${icon("qr", 16, 1.8)}</a>
+<a class="lk-i" href="/admin/links/stats?code=${encodeURIComponent(code)}" title="Ver os cliques" aria-label="Ver os cliques">${icon("eye", 16, 1.8)}</a>`;
+
+// Apagar não é arquivar. Arquivar desliga o link e guarda os números; apagar leva os dois, e é o que limpa um
+// teste ou atende um pedido de exclusão. Os dois ficam na linha para não obrigar a arquivar antes de apagar.
+const excluir = (l: ShortLinkRow) =>
+  `<form method="post" action="/admin/links/salvar" style="margin:0"><input type="hidden" name="code" value="${esc(l.code)}"><button class="lk-b dan" name="apagar" value="1" onclick="return confirm('Apagar ${esc(l.code)} de vez?${l.clicks ? ` Os ${l.clicks} cliques dele vão junto.` : ""} O endereço deixa de funcionar para quem já o tem.')">Excluir</button></form>`;
 
 function linha(l: ShortLinkRow, origem: string, agora: number, arquivado: boolean): string {
   const curto = `${origem}/${l.code}`;
   return `<div class="lk-r" style="${COLS}">
 <div><a class="lk-code" href="/admin/links/stats?code=${encodeURIComponent(l.code)}">${esc(curto)}</a>
 <div class="lk-sub" title="${esc(l.url)}">${l.title ? `${esc(l.title)} · ` : ""}${esc(l.url.replace(/^https?:\/\//, ""))}</div></div>
-<div class="lk-n">${num(l.clicks)}</div>
+<div class="lk-n" title="${l.clicks} clique${l.clicks === 1 ? "" : "s"}">${num(l.clicks)}</div>
 <div class="lk-sub" style="margin:0">${faz(l.last_click, agora)}</div>
-<div class="lk-acts">
-<button class="lk-b" data-copy="https://${esc(curto)}">Copiar</button>
-<a class="lk-b" href="/admin/links/stats?code=${encodeURIComponent(l.code)}">Ver</a>
+<div class="lk-acts">${ferramentas(l.code, curto)}
 ${
   arquivado
-    ? `<form method="post" action="/admin/links/salvar" style="margin:0"><input type="hidden" name="code" value="${esc(l.code)}"><button class="lk-b" name="restaurar" value="1">Reativar</button></form>
-<form method="post" action="/admin/links/salvar" style="margin:0"><input type="hidden" name="code" value="${esc(l.code)}"><button class="lk-b dan" name="apagar" value="1" onclick="return confirm('Apagar o link e os ${l.clicks} cliques dele? Não dá para desfazer.')">Apagar</button></form>`
+    ? `<form method="post" action="/admin/links/salvar" style="margin:0"><input type="hidden" name="code" value="${esc(l.code)}"><button class="lk-b" name="restaurar" value="1">Reativar</button></form>`
     : `<a class="lk-b" href="/admin/links/lista?editar=${encodeURIComponent(l.code)}">Editar</a>
-<form method="post" action="/admin/links/salvar" style="margin:0"><input type="hidden" name="code" value="${esc(l.code)}"><button class="lk-b dan" name="arquivar" value="1" onclick="return confirm('Arquivar? O link para de redirecionar, mas os cliques ficam guardados.')">Arquivar</button></form>`
-}</div></div>`;
+<form method="post" action="/admin/links/salvar" style="margin:0"><input type="hidden" name="code" value="${esc(l.code)}"><button class="lk-b" name="arquivar" value="1" onclick="return confirm('Arquivar? O link para de redirecionar, mas os cliques ficam guardados.')">Arquivar</button></form>`
+}${excluir(l)}</div></div>`;
 }
 
+// O botão de copiar é só um ícone, então o "Copiado" aparece como um verde de um segundo e meio.
 const COPY_JS = `<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(!b)return;
-navigator.clipboard.writeText(b.dataset.copy).then(function(){var t=b.textContent;b.textContent="Copiado";setTimeout(function(){b.textContent=t},1400)})})</script>`;
+navigator.clipboard.writeText(b.dataset.copy).then(function(){b.classList.add("ok");b.title="Copiado";setTimeout(function(){b.classList.remove("ok");b.title="Copiar o link"},1500)})})</script>`;
 
 // Uma lista de barras (origem, país, aparelho...). Vazia, diz o porquê em vez de mostrar um quadro em branco.
 function barras(titulo: string, p: string, fatias: Fatia[], total: number, vazio: string, rotulo: (k: string) => string = (k) => k): string {
@@ -170,8 +183,8 @@ ${
           (l) => `<div class="lk-r" style="grid-template-columns:minmax(0,1fr) 60px auto">
 <div><a class="lk-code" href="/admin/links/stats?code=${encodeURIComponent(l.code)}">${esc(`${origem}/${l.code}`)}</a>
 <div class="lk-sub" title="${esc(l.url)}">${l.title ? `${esc(l.title)} · ` : ""}${esc(l.url.replace(/^https?:\/\//, ""))}</div></div>
-<div class="lk-n">${num(l.clicks)}</div>
-<div class="lk-acts"><button class="lk-b" data-copy="https://${esc(`${origem}/${l.code}`)}">Copiar</button></div></div>`,
+<div class="lk-n" title="${l.clicks} clique${l.clicks === 1 ? "" : "s"}">${num(l.clicks)}</div>
+<div class="lk-acts">${ferramentas(l.code, `${origem}/${l.code}`)}</div></div>`,
         )
         .join("")}</div>`
     : `<p class="lk-empty">Nenhum link ainda. <a href="/admin/links/lista">Crie o primeiro</a>: cole o destino e escolha o código que vai na sua bio.</p>`
