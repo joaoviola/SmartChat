@@ -17,6 +17,7 @@ import { dmKeywordOwner, dmWords, editorGraph, graphStats, loadGraph, publish, s
 import { fetchAccount, recentMedia, recentStories, type Media, type Story } from "./meta";
 import type { Env } from "./setter";
 import { icon } from "./theme";
+import { EXTENSAO, fileName, fromFile, toFile } from "./flow_file";
 
 const CSS = `<style>
 /* The Automation page: a 196px sub-nav on the left, then a 1070px column: heading + New
@@ -77,6 +78,7 @@ const CSS = `<style>
 .au-m>div{position:absolute;right:0;top:32px;z-index:4;background:var(--elev);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:6px;min-width:200px}
 .au-m form{margin:0}.au-m button,.au-m select{display:block;width:100%;text-align:left;background:none;color:var(--ink);font-weight:500;padding:9px 12px;margin:0;border:0;border-radius:8px}
 .au-m button:hover{background:var(--hover)}.au-m button.dz{color:var(--red)}.au-m select{background-color:var(--soft);margin:4px 0}
+.au-m>div>a{display:block;color:var(--ink);font-weight:500;padding:9px 12px;border-radius:8px;text-decoration:none}.au-m>div>a:hover{background:var(--hover)}
 .au-bulk{display:none;position:sticky;bottom:12px;z-index:3;align-items:center;gap:8px;background:var(--elev);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:10px 12px;margin-top:8px}
 .au:has(.au-row input[form=bulk]:checked) .au-bulk{display:flex}.au-bulk select{margin:0;width:auto;flex:1}.au-bulk button{margin:0}
 .au-empty{border:1px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mut)}
@@ -453,7 +455,9 @@ export async function automationsBody(env: Env, req: Request, who: Role, label: 
     .map(([k, l, ic]) => `<a href="/admin/automations${k === "all" ? "" : `?tab=${k}`}"${k === tab || (k === "all" && tab === "trash") ? ' class="on"' : ""}>${icon(ic, 16, 1.8)}${l}</a>`)
     .join("")}</nav>`;
   const body = tab === "basic" ? await basicTab(env, who) : tab === "trash" ? await trashTab(env, who, label, now) : await listTab(env, u, who, label, now);
-  return `${CSS}<div class="au">${tabs}<div class="au-main">${body}${after}</div></div>${who === "admin" ? newDialog(u.get("folder")) : ""}`;
+  // Um arquivo recusado precisa dizer por quê aqui: o POST volta para esta página.
+  const erro = u.get("erro") ? `<div class="card" style="margin-bottom:16px"><p class="hint" style="padding:16px 20px;margin:0">${esc(u.get("erro")!.slice(0, 200))}</p></div>` : "";
+  return `${CSS}<div class="au">${tabs}<div class="au-main">${erro}${body}${after}</div></div>${who === "admin" ? newDialog(u.get("folder")) : ""}`;
 }
 
 function newDialog(folder: string | null): string {
@@ -464,7 +468,12 @@ function newDialog(folder: string | null): string {
 <button><span class="em">${t.emoji}</span>${k === "blank" ? "Começar do zero" : esc(t.name)}<small>${esc(t.desc)}</small></button></form>`,
     )
     .join("");
-  return `<dialog class="au-new" id="au-new"><div class="hd"><h2>Nova Automação</h2><form method="dialog"><button aria-label="Fechar">×</button></form></div><div class="au-tpl">${cards}</div></dialog>`;
+  // Carregar um arquivo pronto fica junto dos modelos, porque é a mesma pergunta: de onde esta automação começa.
+  const importar = `<form method="post" action="/admin/automations/importar" enctype="multipart/form-data" class="au-imp">${
+    folder ? `<input type="hidden" name="folder" value="${esc(folder)}">` : ""
+  }<input type="file" name="arquivo" accept=".json,application/json" required onchange="this.form.submit()" id="au-file" hidden>
+<button type="button" onclick="document.getElementById('au-file').click()"><span class="em">📂</span>Carregar um arquivo<small>Uma automação que alguém montou e guardou (${EXTENSAO})</small></button></form>`;
+  return `<dialog class="au-new" id="au-new"><div class="hd"><h2>Nova Automação</h2><form method="dialog"><button aria-label="Fechar">×</button></form></div><div class="au-tpl">${importar}${cards}</div></dialog>`;
 }
 
 const menuForm = (id: number, action: string, label: string, extra = "", cls = "") =>
@@ -523,6 +532,7 @@ async function listTab(env: Env, u: URLSearchParams, who: Role, label: Map<strin
         ? `<details class="au-m"><summary aria-label="Mais">⋯</summary><div>
 <button type="button" onclick="auRename(${t.id}, this.dataset.n)" data-n="${esc(name)}">Renomear</button>
 ${menuForm(t.id, "duplicate", "Duplicar")}
+<a href="/admin/automations/${t.id}/exportar" download>Guardar em arquivo</a>
 <form method="post" action="/admin/automations/${t.id}/move"><select name="folder" onchange="auMove(this)">${moveOpts(t.folder)}</select></form>
 ${menuForm(t.id, "delete", "Excluir", ` onsubmit="return confirm('Mover para a lixeira?')"`, "dz")}</div></details>`
         : "<span></span>";
@@ -809,6 +819,23 @@ export async function flowsAdminPost(env: Env, req: Request, path: string, who: 
     return to(`/admin/flows/${id}`);
   }
 
+  // Carregar uma automação de arquivo. Entra como rascunho e desligada: nada começa a responder sozinho por
+  // causa de um arquivo que alguém mandou — você abre, confere e publica.
+  if (path === "/admin/automations/importar") {
+    const f = await req.formData();
+    const arq = f.get("arquivo");
+    if (!(arq instanceof File)) return to("/admin/automations?erro=" + encodeURIComponent("Nenhum arquivo escolhido."));
+    const lido = fromFile(await arq.text(), { source: "dm", keyword: "", media_id: null, public_reply: null });
+    if (!lido.ok) return to("/admin/automations?erro=" + encodeURIComponent(lido.why));
+    const row = await env.DB.prepare(
+      `INSERT INTO triggers (source, keyword, name, dm, enabled, folder, draft, created_at, updated_at) VALUES (?1, ?2, ?3, '', 0, ?4, ?5, ?6, ?6) RETURNING id`,
+    )
+      .bind(lido.graph.trigger.source, lido.graph.trigger.keyword || "*", lido.nome, str(f, "folder") || null, JSON.stringify(lido.graph), now)
+      .first<{ id: number }>();
+    await env.DB.prepare(`INSERT INTO flow_nodes (trigger_id, id, kind, data, x, y) VALUES (?1, 'trigger', 'trigger', '{}', 0, 0)`).bind(row!.id).run();
+    return to(`/admin/flows/${row!.id}`);
+  }
+
   if (path === "/admin/automations/folders") {
     const f = await req.formData();
     const [act, cur, name] = [str(f, "act"), str(f, "folder"), str(f, "name").slice(0, 60)];
@@ -945,3 +972,19 @@ export async function flowsAdminPost(env: Env, req: Request, path: string, who: 
   return new Response("not found", { status: 404 });
 }
 
+
+// Guardar a automação num arquivo. Sai o que está no editor (o rascunho, se houver), que é o que a pessoa
+// acabou de montar — não a versão publicada, que pode estar atrás.
+export async function exportFlow(env: Env, id: number, now = Date.now()): Promise<Response> {
+  const t = await env.DB.prepare(`SELECT * FROM triggers WHERE id = ?1 AND deleted_at IS NULL`).bind(id).first<Trigger & { draft: string | null }>();
+  if (!t) return new Response("not found", { status: 404 });
+  const nome = nameOf(t);
+  const corpo = toFile(nome, await editorGraph(env.DB, t), now);
+  return new Response(corpo, {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${fileName(nome)}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

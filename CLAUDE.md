@@ -114,8 +114,9 @@ estar impresso; o código, não. Seis abas: Painel, Meus links, Estatísticas, C
   "has every first path segment of the router in RESERVED" lê `src/index.ts` e quebra se faltar.
 - **As rotas da seção vão antes de `consoleRoute` / `handleAdminPost`** no bloco `/admin` de `src/index.ts`, que
   responde 404 a todo POST que não conhece. Pôr depois faz o formulário virar 404 sem dizer por quê.
-- **O CSS é desta seção (`lk-*`, em `admin_links.ts`).** As classes `.au-row` / `.au-cols` da lista de
-  automações só existem dentro de `admin_flows.ts`: usá-las aqui dá uma tabela empilhada, sem colunas.
+- **O CSS das listas é `LISTA_CSS`, em `src/table.ts`** (classes `lk-*`), partilhado com a página Clientes.
+  As classes `.au-row` / `.au-cols` da lista de automações só existem dentro de `admin_flows.ts`: usá-las
+  noutra página dá uma tabela empilhada, sem colunas — aconteceu nas duas.
 - O clique guarda país, cidade, domínio do referer, aparelho, navegador e sistema — nunca o User-Agent inteiro.
   O robô de prévia do Instagram e do WhatsApp (`CRAWLER` em `links.ts`) redireciona mas não conta. Os dias do
   gráfico são os do dono (cookie `tz`), como no Início.
@@ -148,6 +149,22 @@ O console fica num endereço público e a senha é a única coisa entre ele e qu
   faltam nem se a senha existe.
 - Alerta no telefone (ntfy, `ALERT_TOPIC`) a partir do terceiro bloqueio seguido do mesmo endereço, no máximo
   um por hora.
+
+## Guardar uma automação em arquivo (`src/flow_file.ts`)
+
+Exportar (`GET /admin/automations/<id>/exportar`, no menu ⋯ de cada automação) e importar (o cartão
+**Carregar um arquivo** no diálogo de Nova Automação). Teste: `test/flow_file.test.ts`.
+
+- Formato `smartchat.flow/1`, extensão `.smartchat.json`: JSON indentado, que abre em qualquer editor — quem
+  recebe pode ler antes de carregar — e o `.json` no fim faz todo sistema tratar como texto.
+- **Um arquivo importado é texto de fora.** Nunca é gravado como veio: passa por `sanitize()` de `graph.ts`,
+  que descarta kind desconhecido, dado com forma errada e aresta órfã. O teste prova isso com um bloco
+  inventado carregando um comando dentro.
+- Entra **como rascunho e desligada**, sempre: nada começa a responder sozinho por causa de um arquivo. Um
+  fluxo com pendência entra mesmo assim e a tela diz o que falta, em vez de o erro só aparecer em Publicar.
+- Exporta o que está **no editor** (o rascunho, se houver), não a versão publicada — é o que a pessoa acabou
+  de montar.
+
 
 ## Rules
 

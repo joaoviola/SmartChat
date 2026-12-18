@@ -19,6 +19,7 @@ import { aiBlocker, canSwitchAi } from "./ready";
 import { addDoc, block as kbBlock, docs as kbDocs, fetchPage, removeDoc, BUDGET_CHARS as KB_BUDGET, DOC_TYPES as KB_TYPES } from "./knowledge_base";
 import { allCaptures, captureCounts, csvName, dropAllCaptures, dropCapture, dropUndelivered, editCapture, toCsv, type Capture } from "./capture_store";
 import { cleanName, normalizePhone } from "./capture";
+import { LISTA_CSS } from "./table";
 import { HOOK_ON, HOOK_SECRET, HOOK_URL, testHook } from "./capture_hook";
 import { putImage } from "./media_store";
 import { namedLinks, sameName, saveNamedLinks } from "./named_links";
@@ -854,55 +855,72 @@ export async function clientesPage(env: Env, saved: string | null, editar: numbe
   const url = esc((await db.getSetting(env.DB, HOOK_URL)) ?? "");
   const temSegredo = Boolean((await db.getSetting(env.DB, HOOK_SECRET))?.trim());
   const ligado = (await db.getSetting(env.DB, HOOK_ON)) !== "false";
-  const quando = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "");
-  const estado = (c: { sent_at: number | null; send_error: string | null }) =>
+  const quando = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—");
+  const estado = (c: Capture) =>
     c.sent_at ? '<span class="st sent">enviado</span>' : c.send_error ? `<span class="st failed" title="${esc(c.send_error)}">falhou</span>` : '<span class="st">na fila</span>';
 
-  // Editar e apagar no lugar da linha: um contato errado (telefone trocado, nome em caixa alta) se conserta aqui
-  // sem mexer no banco, e o que foi teste sai de vez — da lista, do CSV e da fila do webhook.
-  const edicao = (c: Capture) => `<form method="post" action="/admin/clientes/salvar" class="au-row" style="grid-template-columns:minmax(0,1fr) 170px minmax(0,1fr) 190px;align-items:center">
+  // Em colunas, e na ordem em que se lê um contato: de onde veio, quem é, como falar com ele.
+  const COLS = "grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 150px minmax(0,1fr) 64px 76px minmax(0,auto)";
+
+  // Editar e apagar no lugar da linha: um contato errado (telefone trocado, nome em caixa alta) se conserta
+  // aqui sem mexer no banco, e o que foi teste sai de vez — da lista, do CSV e da fila do webhook.
+  const edicao = (c: Capture) => `<form method="post" action="/admin/clientes/salvar" class="lk-r" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 170px minmax(0,1fr) minmax(0,auto)">
+<input type="hidden" name="id" value="${c.id}">
+<div class="lk-sub" style="margin:0">${esc(c.automation ?? "—")}</div>
 <input class="ed" name="nome" value="${esc(c.name ?? "")}" maxlength="80" placeholder="Nome" aria-label="Nome">
 <input class="ed" name="telefone" value="${esc(c.phone ?? "")}" maxlength="24" placeholder="+244 923 000 000" aria-label="Telefone">
 <input class="ed" name="email" value="${esc(c.email ?? "")}" maxlength="120" placeholder="E-mail (opcional)" aria-label="E-mail">
-<div style="display:flex;gap:8px;align-items:center"><input type="hidden" name="id" value="${c.id}">
-<button style="margin:0;height:34px;padding:0 14px">Salvar</button>
-<button class="ghost" style="margin:0;height:34px;padding:0 12px" name="apagar" value="1" formnovalidate onclick="return confirm('Apagar este contato de vez? Ele sai da lista e do CSV.')">Apagar</button>
-<a class="s" href="/admin/clientes" style="text-decoration:none">Cancelar</a></div></form>`;
+<div class="lk-acts"><button style="margin:0;height:34px;padding:0 16px">Salvar</button>
+<a class="lk-b" href="/admin/clientes">Cancelar</a>
+<button class="lk-b dan" name="apagar" value="1" formnovalidate onclick="return confirm('Apagar este contato de vez? Ele sai da lista e do CSV.')">Excluir</button></div></form>`;
+
+  const linha = (c: Capture) => `<div class="lk-r" style="${COLS}">
+<div class="lk-sub" style="margin:0" title="${esc(c.automation ?? "")}">${esc(c.automation ?? "—")}</div>
+<div><div style="font-weight:600">${esc(c.name ?? "—")}</div>${c.username ? `<div class="lk-sub">@${esc(c.username)}</div>` : ""}</div>
+<div style="font-variant-numeric:tabular-nums">${esc(c.phone ?? "—")}</div>
+<div class="lk-sub" style="margin:0" title="${esc(c.email ?? "")}">${esc(c.email ?? "—")}</div>
+<div class="lk-sub" style="margin:0">${quando(c.done_at)}</div>
+<div>${estado(c)}</div>
+<div class="lk-acts"><a class="lk-b" href="/admin/clientes?editar=${c.id}">Editar</a></div></div>`;
 
   const tabela = linhas.length
-    ? `<div class="au-cols" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px 58px;padding:0 20px 8px;color:var(--mut);font-size:12px">
-<div>Nome</div><div>Telefone</div><div>E-mail</div><div>Automação</div><div>Quando</div><div>Webhook</div><div></div></div>
-${linhas.map((c) => (c.id === editar ? edicao(c) : `<div class="au-row" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px 58px">
-<div class="t">${esc(c.name ?? "—")}${c.username ? `<div class="s">@${esc(c.username)}</div>` : ""}</div>
-<div>${esc(c.phone ?? "")}</div><div>${esc(c.email ?? "—")}</div>
-<div class="s">${esc(c.automation ?? "—")}</div><div class="s">${quando(c.done_at)}</div><div>${estado(c)}</div>
-<div><a class="s" href="/admin/clientes?editar=${c.id}" style="text-decoration:none">Editar</a></div></div>`)).join("")}`
-    : '<p class="hint" style="padding:0 20px 20px">Nenhum contato ainda. Ponha um nó <b>Pedir contato</b> numa automação e publique: quem responder aparece aqui.</p>';
+    ? `<div class="lk-tbl"><div class="lk-h" style="${COLS}">
+<div>Origem</div><div>Nome</div><div>Telefone</div><div>E-mail</div><div>Quando</div><div>Webhook</div><div></div></div>
+${linhas.map((c) => (c.id === editar ? edicao(c) : linha(c))).join("")}</div>`
+    : '<p class="lk-empty">Nenhum contato ainda. Ponha um nó <b>Pedir contato</b> numa automação e publique: quem responder aparece aqui.</p>';
+
+  const avisos: Record<string, string> = {
+    hook: "Webhook salvo.",
+    ok: "O teste chegou na sua ferramenta.",
+    salvo: "Contato atualizado.",
+    tel: "O contato precisa de um telefone que dê para usar em SMS. Escreva com o código do país, como +244 923 000 000.",
+  };
+  const aviso = saved
+    ? `<div class="card"><p class="hint" style="padding:16px 20px;margin:0">${
+        saved.startsWith("apagados:") ? `${esc(saved.slice(9))} contato(s) apagado(s).` : (avisos[saved] ?? `O teste não passou: ${esc(saved)}`)
+      }</p></div>`
+    : "";
+
+  const limpezas = n.total
+    ? `<form method="post" action="/admin/clientes/salvar" style="margin:0"><input type="hidden" name="limpar" value="pendentes"><button class="lk-b" onclick="return confirm('Apagar os ${n.total - n.enviados} contatos que ainda não foram entregues no webhook?')">Limpar não entregues (${n.total - n.enviados})</button></form>
+<form method="post" action="/admin/clientes/salvar" style="margin:0"><input type="hidden" name="limpar" value="tudo"><button class="lk-b dan" onclick="return confirm('Apagar TODOS os ${n.total} contatos? Baixe o CSV antes: não dá para desfazer.')">Apagar tudo</button></form>`
+    : "";
 
   return page(
     "Clients",
-    `<style>.ed{height:34px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;width:100%}
-.ed:focus{outline:0;border-color:#0095f6}</style>
-${saved === "hook" ? '<div class="card"><p class="hint">Webhook salvo.</p></div>' : ""}
-${saved === "ok" ? '<div class="card"><p class="hint">O teste chegou na sua ferramenta.</p></div>' : ""}
-${saved === "salvo" ? '<div class="card"><p class="hint">Contato atualizado.</p></div>' : ""}
-${saved?.startsWith("apagados:") ? `<div class="card"><p class="hint">${esc(saved.slice(9))} contato(s) apagado(s).</p></div>` : ""}
-${saved === "tel" ? '<div class="card"><p class="hint">O contato precisa de um telefone que dê para usar em SMS. Escreva com o código do país, como +244 923 000 000.</p></div>' : ""}
-${saved && !["hook", "ok", "salvo", "tel"].includes(saved) && !saved.startsWith("apagados:") ? `<div class="card"><p class="hint">O teste não passou: ${esc(saved)}</p></div>` : ""}
-<div class="card"><div class="ph"><div><h2>${n.total} contato${n.total === 1 ? "" : "s"}</h2><p>${n.enviados} entregues no webhook${n.falhando ? ` · ${n.falhando} falhando` : ""}</p></div>${
-      n.total
-        ? `<div style="display:flex;gap:8px;flex-wrap:wrap">
-<form method="post" action="/admin/clientes/salvar"><input type="hidden" name="limpar" value="pendentes"><button class="ghost" style="margin:0" onclick="return confirm('Apagar os ${n.total - n.enviados} contatos que ainda não foram entregues no webhook?')">Limpar não entregues (${n.total - n.enviados})</button></form>
-<form method="post" action="/admin/clientes/salvar"><input type="hidden" name="limpar" value="tudo"><button class="ghost" style="margin:0" onclick="return confirm('Apagar TODOS os ${n.total} contatos? Baixe o CSV antes: não dá para desfazer.')">Apagar tudo</button></form></div>`
-        : ""
-    }</div>${
+    `${LISTA_CSS}${aviso}
+<div class="lk-kpis">
+<div class="lk-kpi"><b>${n.total}</b><span>contato${n.total === 1 ? "" : "s"}</span></div>
+<div class="lk-kpi"><b>${n.enviados}</b><span>entregues no webhook</span></div>
+<div class="lk-kpi"><b>${n.total - n.enviados}</b><span>na fila</span></div>
+<div class="lk-kpi"><b>${n.falhando}</b><span>falhando</span></div>
+</div>
+<div class="card"><div class="ph"><div><h2>Contatos capturados</h2><p>Quem deu nome e telefone nas suas automações.</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${linhas.length ? '<a href="/admin/clientes.csv" download>Baixar CSV</a>' : ""}${limpezas}</div></div>${tabela}${
       n.total && !n.enviados && !ligado
-        ? '<p class="hint" style="padding:0 20px 20px">Com o webhook desligado nada fica marcado como entregue, então "limpar não entregues" apaga a lista inteira. É o que serve para zerar os testes antes de valer.</p>'
+        ? '<p class="lk-empty">Com o webhook desligado nada fica marcado como entregue, então "limpar não entregues" apaga a lista inteira. É o que serve para zerar os testes antes de valer.</p>'
         : ""
     }</div>
-<div class="card"><div class="ph"><div><h2>Contatos capturados</h2><p>Quem deu nome e telefone nas suas automações.</p></div>${
-      linhas.length ? '<a href="/admin/clientes.csv" download>Baixar CSV</a>' : ""
-    }</div>${tabela}</div>
 <div class="card"><div class="ph"><div><h2>Webhook</h2><p>Cada contato capturado é enviado para este endereço assim que a conversa termina. Serve para a sua ferramenta de SMS, CRM ou planilha.</p></div></div>
 <div class="opt"><div><div class="t">Enviar para o webhook</div><div class="d">Desligado, os contatos continuam sendo guardados aqui e no CSV — só não saem para a sua ferramenta.</div></div>
 <form method="post" action="/admin/clientes/webhook"><input type="hidden" name="ligar" value="${ligado ? "false" : "true"}"><button class="ghost" style="margin:0">${ligado ? "Desligar" : "Ligar"}</button></form></div>
@@ -912,17 +930,6 @@ ${saved && !["hook", "ok", "salvo", "tel"].includes(saved) && !saved.startsWith(
 <p class="hint">Com segredo, cada POST leva <code>X-SmartChat-Signature: sha256=&lt;hex&gt;</code> — o HMAC-SHA256 do corpo. Sua ferramenta confere e sabe que veio de você.</p>
 <div class="opt"><div></div><button style="margin:0">Salvar</button></div></form>
 <form method="post" action="/admin/clientes/webhook" style="padding:0 20px 20px"><input type="hidden" name="testar" value="1"><button class="ghost" style="margin:0">Enviar um teste</button></form>
-<p class="hint" style="padding:0 20px 20px">O corpo é assim:</p>
-<pre style="margin:0 20px 20px;padding:12px;background:var(--soft);border-radius:8px;overflow-x:auto;font-size:12px">{
-  "event": "contato.capturado",
-  "nome": "João Viola",
-  "telefone": "+244923000000",
-  "email": null,
-  "instagram": "jviola.oficial",
-  "automacao": "Promo de Natal",
-  "automacao_id": 4,
-  "capturado_em": "2026-12-09T14:30:00.000Z"
-}</pre>
 <p class="hint" style="padding:0 20px 20px">Falhou? Fica na fila e é tentado de novo pelo cron, até 6 vezes. Uma ferramenta fora do ar não faz você perder contato.</p></div>`,
     "admin",
     env,

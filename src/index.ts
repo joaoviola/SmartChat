@@ -16,6 +16,7 @@ import { botSignal, canTry, esperaTexto, failed, ipOf, passed, sameSecret, sweep
 import { clickRows, clicksCsv, handleShort, listLinks } from "./shortlinks";
 import { qrSvg } from "./qr";
 import { linksCampaigns, linksDashboard, linksFolders, linksList, linksPost, linksQr, linksStats } from "./admin_links";
+import { exportFlow } from "./admin_flows";
 import { getSubscriber, parseInbound } from "./manychat";
 import { authorizeUrl, exchangeCode, exchangeUnified, graph, graphUnheld, fetchProfile, parseComments, parseMessageUpdates, parseParts, parseReplies, parseSignedRequest, parseWebhook, linkedPage, pageShared, subscribe, subscribeTaps, unifiedToken, metaBusy, metaHeld, useAccount, useMetaState, useOtherToken, usePage, verifySignature } from "./meta";
 import { applyUpdate, mediaRoute, saveParts, saveReplyTo } from "./attachments";
@@ -423,6 +424,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const e = await withSettings(env);
       if (pathname.startsWith("/admin/flows")) return req.method === "POST" ? flowsAdminPost(e, req, pathname, who) : flowsPage(e, req, pathname, who);
       if (pathname.startsWith("/admin/automations/") && req.method === "POST") return flowsAdminPost(e, req, pathname, who);
+      const exp = pathname.match(/^\/admin\/automations\/(\d+)\/exportar$/);
+      if (exp && who === "admin") return exportFlow(e, Number(exp[1]));
       // A seção Links inteira. Vai antes de consoleRoute / handleAdminPost, que responde 404 a todo POST que
       // não conhece — pôr depois faz o formulário virar 404 sem dizer por quê.
       if (pathname === "/admin/links" || pathname.startsWith("/admin/links/") || pathname === "/admin/links.csv") {
