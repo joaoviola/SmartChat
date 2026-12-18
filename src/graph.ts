@@ -134,6 +134,27 @@ function cleanData(kind: Kind, d: any): any {
           .slice(0, 13)
           .map((q: any, i) => ({ id: pid(q?.id, `q${i}`), title: str(q?.title, 20) })),
       } satisfies MessageData;
+    case "image":
+      return {
+        cards: arr(d.cards)
+          .slice(0, 10)
+          .map((c: any, i) => {
+            const card: ImageCard = { id: pid(c?.id, `c${i}`), url: str(c?.url, 2000).trim(), title: str(c?.title, 80), subtitle: str(c?.subtitle, 80) };
+            if (c?.button && typeof c.button === "object") {
+              const b: Button = { id: pid(c.button.id, `cb${i}`), title: str(c.button.title, 20) };
+              if (typeof c.button.url === "string") b.url = str(c.button.url, 2000).trim();
+              card.button = b;
+            }
+            return card;
+          }),
+      } satisfies ImageData;
+    case "collect":
+      return {
+        ask_name: str(d.ask_name, 300),
+        ask_phone: str(d.ask_phone, 300),
+        ask_email: str(d.ask_email, 300),
+        thanks: str(d.thanks, 300),
+      } satisfies CollectData;
     case "delay":
       return { seconds: Math.min(30 * 86400, Math.max(1, Math.round(num(d.seconds, 3600)))) };
     case "condition":
@@ -201,7 +222,9 @@ export function sanitize(input: unknown, fallback: TriggerCfg): Graph {
     ids.add(id);
     more.push(raw?.auto === true ? { ...x, id, auto: true } : { ...x, id });
   }
-  const kinds: Kind[] = ["trigger", "message", "delay", "condition", "action", "randomizer"];
+  // TODO kind do grafo precisa estar aqui: o que não estiver é DESCARTADO ao salvar e ao publicar, junto das suas
+  // arestas, e a automação morre naquele passo sem erro nenhum. Foi o que aconteceu com image e collect.
+  const kinds: Kind[] = ["trigger", "message", "image", "collect", "delay", "condition", "action", "randomizer"];
   const seen = new Set<string>();
   const nodes: Node[] = [];
   for (const raw of arr(g.nodes).slice(0, 200) as any[]) {
@@ -282,13 +305,14 @@ export function validate(g: Graph): string[] {
   for (const node of g.nodes.filter((x) => x.kind === "image")) {
     const d = node.data as ImageData;
     const name = "Imagem";
-    if (!d.cards.length) out.push(`${name}: adicione pelo menos uma imagem.`);
-    if (d.cards.length > 10) out.push(`${name}: o Instagram mostra no máximo 10 cartões no carrossel.`);
-    for (const c of d.cards) {
+    const cards = d.cards ?? [];
+    if (!cards.length) out.push(`${name}: adicione pelo menos uma imagem.`);
+    if (cards.length > 10) out.push(`${name}: o Instagram mostra no máximo 10 cartões no carrossel.`);
+    for (const c of cards) {
       if (!/^https:\/\/\S+$/i.test(c.url.trim())) out.push(`${name}: envie um arquivo ou cole um endereço https de imagem em cada cartão.`);
       if (c.button && !c.button.title.trim()) out.push(`${name}: todo botão precisa de um título.`);
       if (c.button && c.button.url !== undefined && !c.button.url) out.push(`${name}: o botão de link "${c.button.title}" precisa de uma URL.`);
-      if (d.cards.length > 1 && !c.title.trim()) out.push(`${name}: no carrossel, cada cartão precisa de um título.`);
+      if (cards.length > 1 && !c.title.trim()) out.push(`${name}: no carrossel, cada cartão precisa de um título.`);
     }
   }
   for (const node of g.nodes) {

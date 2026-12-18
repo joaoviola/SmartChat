@@ -152,7 +152,7 @@ export async function handleRead(d: D1Database, r: Read): Promise<void> {
 // Os botões seguem a mesma regra da mensagem: com url vai pelo nosso /f/<envio>/<botão> para contar o clique, sem
 // url vira postback e continua o fluxo.
 export function buildImage(d: ImageData, sendId: number, link: string, named: Record<string, string> = {}): { message: object; text: string } {
-  const cards = d.cards.filter((c) => c.url.trim());
+  const cards = (d.cards ?? []).filter((c) => c.url.trim());
   const fill = (v: string) => fillLink([v], link, named)[0];
   if (!cards.length) return { message: { text: "" }, text: "" };
   if (cards.length === 1 && !cards[0].button && !cards[0].title.trim()) {
@@ -446,7 +446,9 @@ async function step(run: Run, n: Node): Promise<string | null> {
     }
     case "image": {
       const img = n.data as ImageData;
-      if (!img.cards.some((c) => c.url.trim())) return target(run.g, n.id, "next");
+      // `?? []`: um nó gravado antes deste campo existir derrubaria o walk inteiro aqui, e a automação
+      // morreria nesse passo sem erro visível.
+      if (!(img.cards ?? []).some((c) => c.url.trim())) return target(run.g, n.id, "next");
       // Mesmas regras da mensagem: resposta privada a comentário é uma só, e fora da janela de 24h nada sai.
       if (run.comment !== null) {
         if (run.first) return null;
