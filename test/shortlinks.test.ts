@@ -1,10 +1,15 @@
 // O encurtador. O código mora na raiz do domínio, então o risco real não é o redirecionamento — é um código
-// criado com o nome de uma página do próprio app, que mataria o console para quem digitasse o endereço.
 import { readFileSync } from "node:fs";
+// criado com o nome de uma página do próprio app, que mataria o console para quem digitasse o endereço.
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeD1 } from "./d1shim";
 import {
   archiveLink,
+  clicksByDay,
+  clicksCsv,
+  clickRows,
+  groupTotals,
+  topBy,
   browserOf,
   cleanUrl,
   codeProblem,
@@ -25,15 +30,13 @@ import {
 
 let DB: D1Database;
 const T0 = 1_800_000_000_000;
+const BOM = "﻿";
 
 const pedir = (code: string, h: Record<string, string> = {}) =>
   new Request(`https://chat.joberv.online/${code}`, { headers: { "User-Agent": "Mozilla/5.0 (iPhone) Safari/605", ...h } });
 
 beforeEach(async () => {
   DB = makeD1();
-  for (const sql of readFileSync("migrations/shortlinks.sql", "utf8").split(";")) {
-    if (sql.trim()) await DB.prepare(sql).run();
-  }
 });
 
 describe("o código do link", () => {
@@ -208,5 +211,79 @@ describe("de onde veio o clique", () => {
     expect(sourceOf("https://www.instagram.com/p/abc?x=1")).toBe("instagram.com");
     expect(sourceOf(null)).toBe(null);
     expect(sourceOf("nao-e-url")).toBe(null);
+  });
+});
+
+describe("as contas da análise", () => {
+  const dia = (d: number) => T0 + d * 24 * 60 * 60 * 1000;
+
+  it("fills the days with no clicks, so the chart never lies about a gap", async () => {
+    await createLink(DB, { code: "promo", url: "exemplo.com/a", title: "", folder: "", now: T0 });
+    await handleShort(pedir("promo"), DB, "promo", dia(6));
+    await handleShort(pedir("promo"), DB, "promo", dia(6) + 1000);
+
+    const pontos = await clicksByDay(DB, { dias: 7, off: 0, now: dia(6) + 2000 });
+    expect(pontos).toHaveLength(7); // sete pontos, não dois
+    expect(pontos.map((p) => p.n)).toEqual([0, 0, 0, 0, 0, 0, 2]);
+  });
+
+  it("counts a click on the owner's day, not on UTC's", async () => {
+    await createLink(DB, { code: "promo", url: "exemplo.com/a", title: "", folder: "", now: T0 });
+    // 23h30 em UTC. Para quem está 3 horas à frente (fuso -180 min) já é o dia seguinte.
+    const meiaNoiteUtc = Math.floor(T0 / 86_400_000) * 86_400_000;
+    await handleShort(pedir("promo"), DB, "promo", meiaNoiteUtc + 23.5 * 3_600_000);
+
+    const utc = await clicksByDay(DB, { dias: 2, off: 0, now: meiaNoiteUtc + 23.9 * 3_600_000 });
+    const adiante = await clicksByDay(DB, { dias: 2, off: -3 * 3_600_000, now: meiaNoiteUtc + 23.9 * 3_600_000 });
+    expect(utc.at(-1)?.n).toBe(1); // ainda hoje em UTC
+    expect(adiante.at(-1)?.n).toBe(1); // já é o dia seguinte lá, e o clique acompanha
+    expect(adiante.at(-2)?.n).toBe(0);
+  });
+
+  it("ranks where the clicks came from, and keeps the direct ones as an empty key", async () => {
+    await createLink(DB, { code: "promo", url: "exemplo.com/a", title: "", folder: "", now: T0 });
+    await handleShort(pedir("promo", { Referer: "https://www.instagram.com/p/a" }), DB, "promo", T0 + 1);
+    await handleShort(pedir("promo", { Referer: "https://instagram.com/p/b" }), DB, "promo", T0 + 2);
+    await handleShort(pedir("promo"), DB, "promo", T0 + 3);
+
+    expect(await topBy(DB, "referer")).toEqual([
+      { k: "instagram.com", n: 2 },
+      { k: "", n: 1 },
+    ]);
+  });
+
+  it("scopes every count to one link when asked", async () => {
+    await createLink(DB, { code: "aa", url: "exemplo.com/a", title: "", folder: "", now: T0 });
+    await createLink(DB, { code: "bb", url: "exemplo.com/b", title: "", folder: "", now: T0 });
+    await handleShort(pedir("aa"), DB, "aa", T0 + 1);
+    await handleShort(pedir("bb"), DB, "bb", T0 + 2);
+    await handleShort(pedir("bb"), DB, "bb", T0 + 3);
+
+    expect((await clicksByDay(DB, { dias: 1, off: 0, now: T0 + 4, code: "bb" }))[0].n).toBe(2);
+    expect((await topBy(DB, "device", { code: "aa" }))[0]).toEqual({ k: "celular", n: 1 });
+  });
+
+  it("adds up a campaign and a folder across their links", async () => {
+    await createLink(DB, { code: "aa", url: "exemplo.com/a", title: "", folder: "Clientes", campaign: "Natal", now: T0 });
+    await createLink(DB, { code: "bb", url: "exemplo.com/b", title: "", folder: "Clientes", campaign: "Natal", now: T0 });
+    await createLink(DB, { code: "cc", url: "exemplo.com/c", title: "", folder: "", campaign: "", now: T0 });
+    await handleShort(pedir("aa"), DB, "aa", T0 + 1);
+    await handleShort(pedir("bb"), DB, "bb", T0 + 2);
+    await handleShort(pedir("cc"), DB, "cc", T0 + 3);
+
+    expect(await groupTotals(DB, "campaign")).toEqual([{ k: "Natal", links: 2, n: 2 }]); // o sem campanha fica de fora
+    expect(await groupTotals(DB, "folder")).toEqual([{ k: "Clientes", links: 2, n: 2 }]);
+    expect((await listLinks(DB, false, { campaign: "Natal" })).map((l) => l.code).sort()).toEqual(["aa", "bb"]);
+  });
+
+  it("writes a CSV Portuguese Excel opens, with the direct clicks named", async () => {
+    await createLink(DB, { code: "promo", url: "exemplo.com/a", title: "", folder: "", now: T0 });
+    await handleShort(pedir("promo"), DB, "promo", T0 + 1);
+    const csv = clicksCsv(await clickRows(DB));
+    expect(csv.startsWith(BOM)).toBe(true); // sem isto o Excel come os acentos
+    const CRLF = String.fromCharCode(13, 10);
+    expect(csv.split(CRLF)[0]).toBe(BOM + "link;quando;pais;cidade;origem;aparelho;navegador;sistema");
+    expect(csv).toContain('"direto"'); // sem referer, a célula diz o que aconteceu
+    expect(csv).toContain('"celular"');
   });
 });

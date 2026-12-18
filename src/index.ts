@@ -12,8 +12,9 @@ import { consoleRoute } from "./dashboard";
 import { fillMessageKeys, getLead, getSetting, recordInbound, setSetting } from "./db";
 import { flowClick, flowSignals, handlePostback, handleRead, inboundFlow, parsePostbacks, parseReads, pendingFlow, resumeInbound, runDueFlows } from "./flows";
 import { handleClick } from "./links";
-import { handleShort } from "./shortlinks";
-import { linksPage, linksPost } from "./admin_links";
+import { clickRows, clicksCsv, handleShort, listLinks } from "./shortlinks";
+import { qrSvg } from "./qr";
+import { linksCampaigns, linksDashboard, linksFolders, linksList, linksPost, linksQr, linksStats } from "./admin_links";
 import { getSubscriber, parseInbound } from "./manychat";
 import { authorizeUrl, exchangeCode, exchangeUnified, graph, graphUnheld, fetchProfile, parseComments, parseMessageUpdates, parseParts, parseReplies, parseSignedRequest, parseWebhook, linkedPage, pageShared, subscribe, subscribeTaps, unifiedToken, metaBusy, metaHeld, useAccount, useMetaState, useOtherToken, usePage, verifySignature } from "./meta";
 import { applyUpdate, mediaRoute, saveParts, saveReplyTo } from "./attachments";
@@ -391,14 +392,34 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const e = await withSettings(env);
       if (pathname.startsWith("/admin/flows")) return req.method === "POST" ? flowsAdminPost(e, req, pathname, who) : flowsPage(e, req, pathname, who);
       if (pathname.startsWith("/admin/automations/") && req.method === "POST") return flowsAdminPost(e, req, pathname, who);
-      if (pathname === "/admin/links/salvar" && req.method === "POST") {
-        if (who !== "admin") return new Response("forbidden", { status: 403 });
-        return linksPost(e, req);
-      }
-      if (pathname === "/admin/links") {
+      // A seção Links inteira. Vai antes de consoleRoute / handleAdminPost, que responde 404 a todo POST que
+      // não conhece — pôr depois faz o formulário virar 404 sem dizer por quê.
+      if (pathname === "/admin/links" || pathname.startsWith("/admin/links/") || pathname === "/admin/links.csv") {
         if (who !== "admin") return new Response("forbidden", { status: 403 });
         const q = new URL(req.url).searchParams;
-        return linksPage(e, req, who, { ok: q.get("ok"), editar: q.get("editar"), ver: q.get("ver") === "arquivados" });
+        if (pathname === "/admin/links/salvar" && req.method === "POST") return linksPost(e, req);
+        if (pathname === "/admin/links.csv") {
+          const code = q.get("code") ?? undefined;
+          const nome = `cliques-${code ?? "todos"}-${new Date().toISOString().slice(0, 10)}.csv`;
+          return new Response(clicksCsv(await clickRows(e.DB, code)), {
+            headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${nome}"`, "Cache-Control": "no-store" },
+          });
+        }
+        if (pathname === "/admin/links/qr.svg") {
+          const code = q.get("code") ?? "";
+          const existe = (await listLinks(e.DB)).some((l) => l.code === code);
+          if (!existe) return new Response("not found", { status: 404 });
+          return new Response(qrSvg(`${new URL(req.url).origin}/${code}`), {
+            headers: { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+        if (pathname === "/admin/links/lista") return linksList(e, req, who, { ok: q.get("ok"), editar: q.get("editar"), ver: q.get("ver") === "arquivados" });
+        if (pathname === "/admin/links/stats") return linksStats(e, req, who, q.get("code"));
+        if (pathname === "/admin/links/qr") return linksQr(e, req, who);
+        if (pathname === "/admin/links/campanhas") return linksCampaigns(e, req, who);
+        if (pathname === "/admin/links/pastas") return linksFolders(e, req, who);
+        if (pathname === "/admin/links") return linksDashboard(e, req, who);
+        return Response.redirect(`${new URL(req.url).origin}/admin/links`, 302);
       }
       const own = await consoleRoute(e, req, pathname, who);
       if (own) return own;

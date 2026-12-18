@@ -98,11 +98,12 @@ Without the token both are skipped and everything else works.
 
 ## Encurtador de links (`/admin/links`)
 
-`src/shortlinks.ts` (modelo, validação, redirecionamento), `src/admin_links.ts` (a página), tabelas
-`short_links` / `short_clicks` (`migrations/shortlinks.sql`), teste `test/shortlinks.test.ts`.
+`src/shortlinks.ts` (modelo, validação, redirecionamento, as contas), `src/admin_links.ts` (as páginas),
+`src/qr.ts` (o código QR), tabelas `short_links` / `short_clicks` (`migrations/shortlinks.sql` e
+`shortlinks_campaign.sql`), testes `test/shortlinks.test.ts` e `test/qr.test.ts`.
 
 Links curtos do dono no próprio domínio: `chat.joberv.online/promo`. O destino pode mudar depois de o cartão
-estar impresso; o código, não.
+estar impresso; o código, não. Seis abas: Painel, Meus links, Estatísticas, Códigos QR, Campanhas, Pastas.
 
 - **Não é `src/links.ts`.** Lá o código é gerado por pessoa, para saber quem clicou no `{{SKOOL_LINK}}` de uma
   DM (`/l/<code>`, tabelas `links` / `clicks`). Aqui o código é escolhido pelo dono e mora na raiz. Tabelas
@@ -111,11 +112,20 @@ estar impresso; o código, não.
   atendeu, e um código desconhecido vai para `/login`. Mesmo assim `RESERVED` em `shortlinks.ts` impede criar um
   código com o nome de uma página do app. **Rota nova na raiz = palavra nova em `RESERVED`**; o teste
   "has every first path segment of the router in RESERVED" lê `src/index.ts` e quebra se faltar.
-- **A rota da página vai antes de `consoleRoute` / `handleAdminPost`** no bloco `/admin` de `src/index.ts`, que
+- **As rotas da seção vão antes de `consoleRoute` / `handleAdminPost`** no bloco `/admin` de `src/index.ts`, que
   responde 404 a todo POST que não conhece. Pôr depois faz o formulário virar 404 sem dizer por quê.
+- **O CSS é desta seção (`lk-*`, em `admin_links.ts`).** As classes `.au-row` / `.au-cols` da lista de
+  automações só existem dentro de `admin_flows.ts`: usá-las aqui dá uma tabela empilhada, sem colunas.
 - O clique guarda país, cidade, domínio do referer, aparelho, navegador e sistema — nunca o User-Agent inteiro.
-  O robô de prévia do Instagram e do WhatsApp (`CRAWLER` em `links.ts`) redireciona mas não conta.
+  O robô de prévia do Instagram e do WhatsApp (`CRAWLER` em `links.ts`) redireciona mas não conta. Os dias do
+  gráfico são os do dono (cookie `tz`), como no Início.
 - Arquivar para de redirecionar e mantém os cliques; apagar leva os cliques junto.
+- **O QR é gerado aqui, sem biblioteca** (`src/qr.ts`): ISO/IEC 18004, modo byte, correção M, versões 1 a 10
+  (até 213 bytes), as oito máscaras pontuadas pelas quatro regras do padrão. Um QR errado não dá erro em lado
+  nenhum — sai uma imagem bonita que o telefone não lê —, então `test/qr.test.ts` **lê o código de volta** pelo
+  mesmo caminho de um leitor e compara o texto, além de conferir os síndromes do Reed-Solomon. Mexeu em
+  `qr.ts`? Esse teste é o que diz se ainda funciona.
+
 
 ## Rules
 
@@ -146,6 +156,7 @@ node scripts/fc.mjs # automations from the terminal: list, show, posts, comments
 
 ## Lab Notes
 
+- **Nunca ponha `ADMIN_PASSWORD` numa linha de comando cuja saída mostra a URL.** `curl -u admin:$PW -w '%{redirect_url}'` (ou `%{url_effective}`, ou `-v`, ou um erro de redirecionamento) imprime `https://admin:SENHA@host/...` inteiro, e aí a senha fica escrita no log da sessão para sempre — a senha deste install já teve de ser trocada uma vez por causa disso. Para falar com o console a partir do terminal use `node scripts/fc.mjs`, que lê a senha do `.env` sozinho. Quando tiver mesmo de usar `curl`, só `-o /dev/null -w '%{http_code}'`, nunca o campo da URL. Se escapar, a correção é trocar: `ADMIN_PASSWORD` no `.env`, `wrangler secret put ADMIN_PASSWORD`, e a linha `- Password:` do `MY-SETUP.md`.
 - `wrangler d1 execute --remote --file` runs through D1's import API, which blocks every other write while it runs: space big imports out. D1 refuses `CREATE TEMP TABLE`; use a real scratch table and drop it.
 - D1 allows 100 bound params: batch cron reads 90 ids per `IN (...)` query, never one query per lead (it silently stalls on the subrequest limit).
 - FewChat needs Workers Paid ($5/mo) for real use; setting up and testing costs nothing on Free. Free stops each invocation at 10ms CPU, and the every-minute cron needs far more on an account in real use (31-53ms median, measured on a busy one). When it's cut off, smart delays over 15s, follow-ups, retries, broadcasts, health alerts and the missed-message sync stall while webhook-sent comment DMs still go out. Free also caps D1 at 5M rows read and 100k rows written a day: a big inbox, a viral post or a history import runs through them, and then queries fail until midnight UTC (console, cron and webhook recording all go down).
