@@ -159,3 +159,18 @@ export const knownContact = (d1: D1Database, lead: string): Promise<Capture | nu
     .first<Capture>();
 
 export const hasContact = async (d1: D1Database, lead: string): Promise<boolean> => Boolean(await knownContact(d1, lead));
+
+// Apagar é definitivo: o contato sai da lista, do CSV e da fila do webhook. Serve para limpar testes antes de
+// começar a valer, e para atender um pedido de exclusão (a política promete 7 dias).
+export const dropCapture = (d1: D1Database, id: number) => d1.prepare(`DELETE FROM captures WHERE id = ?1`).bind(id).run();
+
+// Só o que ainda não foi entregue no webhook: é o que costuma ser teste. O que já saiu fica, porque a sua
+// ferramenta já recebeu e apagar aqui não desfaz lá.
+export const dropUndelivered = async (d1: D1Database): Promise<number> =>
+  (await d1.prepare(`DELETE FROM captures WHERE sent_at IS NULL`).run()).meta.changes ?? 0;
+
+export const dropAllCaptures = async (d1: D1Database): Promise<number> =>
+  (await d1.prepare(`DELETE FROM captures`).run()).meta.changes ?? 0;
+
+export const editCapture = (d1: D1Database, id: number, f: { name: string; phone: string; email: string }) =>
+  d1.prepare(`UPDATE captures SET name = ?2, phone = ?3, email = ?4 WHERE id = ?1`).bind(id, f.name || null, f.phone || null, f.email || null).run();

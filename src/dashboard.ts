@@ -17,7 +17,8 @@ import { flowChart } from "./flowchart";
 import { waitingLeads } from "./health";
 import { aiBlocker, canSwitchAi } from "./ready";
 import { addDoc, block as kbBlock, docs as kbDocs, fetchPage, removeDoc, BUDGET_CHARS as KB_BUDGET, DOC_TYPES as KB_TYPES } from "./knowledge_base";
-import { allCaptures, captureCounts, csvName, toCsv } from "./capture_store";
+import { allCaptures, captureCounts, csvName, dropAllCaptures, dropCapture, dropUndelivered, editCapture, toCsv, type Capture } from "./capture_store";
+import { cleanName, normalizePhone } from "./capture";
 import { HOOK_ON, HOOK_SECRET, HOOK_URL, testHook } from "./capture_hook";
 import { putImage } from "./media_store";
 import { namedLinks, sameName, saveNamedLinks } from "./named_links";
@@ -847,7 +848,7 @@ ${all.map(row).join("") || '<p class="hint" style="padding:0 20px">Nada ainda. C
 
 // Contatos capturados: quem deu nome e telefone nas automações, o CSV geral, e o webhook que leva cada um para a
 // sua ferramenta de SMS assim que a captura fecha.
-export async function clientesPage(env: Env, saved: string | null): Promise<Response> {
+export async function clientesPage(env: Env, saved: string | null, editar: number | null = null): Promise<Response> {
   const linhas = await allCaptures(env.DB);
   const n = await captureCounts(env.DB);
   const url = esc((await db.getSetting(env.DB, HOOK_URL)) ?? "");
@@ -857,25 +858,48 @@ export async function clientesPage(env: Env, saved: string | null): Promise<Resp
   const estado = (c: { sent_at: number | null; send_error: string | null }) =>
     c.sent_at ? '<span class="st sent">enviado</span>' : c.send_error ? `<span class="st failed" title="${esc(c.send_error)}">falhou</span>` : '<span class="st">na fila</span>';
 
+  // Editar e apagar no lugar da linha: um contato errado (telefone trocado, nome em caixa alta) se conserta aqui
+  // sem mexer no banco, e o que foi teste sai de vez — da lista, do CSV e da fila do webhook.
+  const edicao = (c: Capture) => `<form method="post" action="/admin/clientes/salvar" class="au-row" style="grid-template-columns:minmax(0,1fr) 170px minmax(0,1fr) 190px;align-items:center">
+<input class="ed" name="nome" value="${esc(c.name ?? "")}" maxlength="80" placeholder="Nome" aria-label="Nome">
+<input class="ed" name="telefone" value="${esc(c.phone ?? "")}" maxlength="24" placeholder="+244 923 000 000" aria-label="Telefone">
+<input class="ed" name="email" value="${esc(c.email ?? "")}" maxlength="120" placeholder="E-mail (opcional)" aria-label="E-mail">
+<div style="display:flex;gap:8px;align-items:center"><input type="hidden" name="id" value="${c.id}">
+<button style="margin:0;height:34px;padding:0 14px">Salvar</button>
+<button class="ghost" style="margin:0;height:34px;padding:0 12px" name="apagar" value="1" formnovalidate onclick="return confirm('Apagar este contato de vez? Ele sai da lista e do CSV.')">Apagar</button>
+<a class="s" href="/admin/clientes" style="text-decoration:none">Cancelar</a></div></form>`;
+
   const tabela = linhas.length
-    ? `<div class="au-cols" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px;padding:0 20px 8px;color:var(--mut);font-size:12px">
-<div>Nome</div><div>Telefone</div><div>E-mail</div><div>Automação</div><div>Quando</div><div>Webhook</div></div>
-${linhas
-  .map(
-    (c) => `<div class="au-row" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px">
+    ? `<div class="au-cols" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px 58px;padding:0 20px 8px;color:var(--mut);font-size:12px">
+<div>Nome</div><div>Telefone</div><div>E-mail</div><div>Automação</div><div>Quando</div><div>Webhook</div><div></div></div>
+${linhas.map((c) => (c.id === editar ? edicao(c) : `<div class="au-row" style="grid-template-columns:minmax(0,1fr) 150px 1fr 110px 70px 60px 58px">
 <div class="t">${esc(c.name ?? "—")}${c.username ? `<div class="s">@${esc(c.username)}</div>` : ""}</div>
 <div>${esc(c.phone ?? "")}</div><div>${esc(c.email ?? "—")}</div>
-<div class="s">${esc(c.automation ?? "—")}</div><div class="s">${quando(c.done_at)}</div><div>${estado(c)}</div></div>`,
-  )
-  .join("")}`
+<div class="s">${esc(c.automation ?? "—")}</div><div class="s">${quando(c.done_at)}</div><div>${estado(c)}</div>
+<div><a class="s" href="/admin/clientes?editar=${c.id}" style="text-decoration:none">Editar</a></div></div>`)).join("")}`
     : '<p class="hint" style="padding:0 20px 20px">Nenhum contato ainda. Ponha um nó <b>Pedir contato</b> numa automação e publique: quem responder aparece aqui.</p>';
 
   return page(
     "Clients",
-    `${saved === "hook" ? '<div class="card"><p class="hint">Webhook salvo.</p></div>' : ""}
+    `<style>.ed{height:34px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;width:100%}
+.ed:focus{outline:0;border-color:#0095f6}</style>
+${saved === "hook" ? '<div class="card"><p class="hint">Webhook salvo.</p></div>' : ""}
 ${saved === "ok" ? '<div class="card"><p class="hint">O teste chegou na sua ferramenta.</p></div>' : ""}
-${saved && saved !== "hook" && saved !== "ok" ? `<div class="card"><p class="hint">O teste não passou: ${esc(saved)}</p></div>` : ""}
-<div class="card"><div class="ph"><div><h2>${n.total} contato${n.total === 1 ? "" : "s"}</h2><p>${n.enviados} entregues no webhook${n.falhando ? ` · ${n.falhando} falhando` : ""}</p></div></div></div>
+${saved === "salvo" ? '<div class="card"><p class="hint">Contato atualizado.</p></div>' : ""}
+${saved?.startsWith("apagados:") ? `<div class="card"><p class="hint">${esc(saved.slice(9))} contato(s) apagado(s).</p></div>` : ""}
+${saved === "tel" ? '<div class="card"><p class="hint">O contato precisa de um telefone que dê para usar em SMS. Escreva com o código do país, como +244 923 000 000.</p></div>' : ""}
+${saved && !["hook", "ok", "salvo", "tel"].includes(saved) && !saved.startsWith("apagados:") ? `<div class="card"><p class="hint">O teste não passou: ${esc(saved)}</p></div>` : ""}
+<div class="card"><div class="ph"><div><h2>${n.total} contato${n.total === 1 ? "" : "s"}</h2><p>${n.enviados} entregues no webhook${n.falhando ? ` · ${n.falhando} falhando` : ""}</p></div>${
+      n.total
+        ? `<div style="display:flex;gap:8px;flex-wrap:wrap">
+<form method="post" action="/admin/clientes/salvar"><input type="hidden" name="limpar" value="pendentes"><button class="ghost" style="margin:0" onclick="return confirm('Apagar os ${n.total - n.enviados} contatos que ainda não foram entregues no webhook?')">Limpar não entregues (${n.total - n.enviados})</button></form>
+<form method="post" action="/admin/clientes/salvar"><input type="hidden" name="limpar" value="tudo"><button class="ghost" style="margin:0" onclick="return confirm('Apagar TODOS os ${n.total} contatos? Baixe o CSV antes: não dá para desfazer.')">Apagar tudo</button></form></div>`
+        : ""
+    }</div>${
+      n.total && !n.enviados && !ligado
+        ? '<p class="hint" style="padding:0 20px 20px">Com o webhook desligado nada fica marcado como entregue, então "limpar não entregues" apaga a lista inteira. É o que serve para zerar os testes antes de valer.</p>'
+        : ""
+    }</div>
 <div class="card"><div class="ph"><div><h2>Contatos capturados</h2><p>Quem deu nome e telefone nas suas automações.</p></div>${
       linhas.length ? '<a href="/admin/clientes.csv" download>Baixar CSV</a>' : ""
     }</div>${tabela}</div>
@@ -979,13 +1003,36 @@ export async function consoleRoute(env: Env, req: Request, pathname: string, who
   if (pathname === "/admin/contatos") return to("/admin/clientes"); // endereço antigo: confundia com Contatos
   if (pathname === "/admin/clientes") {
     if (who !== "admin") return forbidden;
-    return clientesPage(env, url.searchParams.get("ok"));
+    const ed = Number(url.searchParams.get("editar"));
+    return clientesPage(env, url.searchParams.get("ok"), Number.isInteger(ed) && ed > 0 ? ed : null);
   }
   if (pathname === "/admin/clientes.csv" || pathname === "/admin/contatos.csv") {
     if (who !== "admin") return forbidden;
     return new Response(toCsv(await allCaptures(env.DB, 5000)), {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${csvName("todos", now)}"`, "Cache-Control": "no-store" },
     });
+  }
+  if (pathname === "/admin/clientes/salvar" && req.method === "POST") {
+    if (who !== "admin") return forbidden;
+    const f = await req.formData();
+    const limpar = f.get("limpar");
+    if (limpar === "pendentes") return to(`/admin/clientes?ok=apagados:${await dropUndelivered(env.DB)}`);
+    if (limpar === "tudo") return to(`/admin/clientes?ok=apagados:${await dropAllCaptures(env.DB)}`);
+    const id = Number(f.get("id"));
+    if (!Number.isInteger(id) || id <= 0) return to("/admin/clientes");
+    if (f.get("apagar")) {
+      await dropCapture(env.DB, id);
+      return to("/admin/clientes?ok=apagados:1");
+    }
+    // O telefone volta para E.164 na gravação: é o formato que o CSV e o webhook prometem à sua ferramenta.
+    const tel = normalizePhone(String(f.get("telefone") ?? ""));
+    if (!tel.ok) return to(`/admin/clientes?ok=tel&editar=${id}`);
+    await editCapture(env.DB, id, {
+      name: cleanName(String(f.get("nome") ?? "")) ?? "",
+      phone: tel.e164,
+      email: String(f.get("email") ?? "").trim().slice(0, 120),
+    });
+    return to("/admin/clientes?ok=salvo");
   }
   if (pathname === "/admin/clientes/webhook" && req.method === "POST") {
     if (who !== "admin") return forbidden;

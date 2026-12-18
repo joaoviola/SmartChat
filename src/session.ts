@@ -55,49 +55,70 @@ export function loginPage(error: string | null = null, req: Request | null = nul
 <button>Entrar</button>
 <p class="hint">O Instagram nunca entrega a senha dele para um app. Para entrar com a sua conta, use o botão acima.</p></form>`;
   return new Response(
-    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar · ${brand.name}</title>${faviconFor(brand.logo)}
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)"><title>Entrar · ${brand.name}</title>${faviconFor(brand.logo)}
 <style>
-:root{--bg:#fff;--ink:#000;--mut:#737373;--line:#dbdbdb}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--ink:#f5f5f5;--mut:#a8a8a8;--line:#262626}}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:14px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-main{width:min(350px,calc(100vw - 32px));text-align:center;padding:40px 0}
-.lado{display:grid;grid-template-columns:1.1fr .9fr;gap:0;min-height:100vh;align-items:stretch}
-.pitch{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:56px 7vw;background:var(--ink);color:var(--bg)}
-.pitch h2{font-size:30px;line-height:38px;margin:0;font-weight:700;letter-spacing:-.02em}
-.pitch p{color:inherit;opacity:.72;margin:0;font-size:15px;line-height:23px}
+/* Celular primeiro: uma coluna, o cartão de entrada no topo, porque entrar é o que a pessoa veio fazer.
+   A partir de 900px vira lado a lado, com o argumento de venda à esquerda (order). */
+:root{--bg:#fff;--ink:#0a0a0a;--mut:#737373;--line:#e6e6e6;--canvas:#fafafa;--soft:#f5f5f5;--brand:#0095f6;--ring:rgba(0,149,246,.18);--sh:0 1px 2px rgba(0,0,0,.04),0 18px 40px -24px rgba(0,0,0,.28)}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--ink:#f5f5f5;--mut:#a1a1a1;--line:#2a2a2a;--canvas:#000;--soft:#1c1c1c;--ring:rgba(0,149,246,.28);--sh:0 1px 2px rgba(0,0,0,.5),0 18px 40px -24px rgba(0,0,0,.9)}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;align-items:center;background:var(--canvas);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+.wrap{width:min(420px,100%);margin:auto;display:flex;flex-direction:column;gap:26px;padding:calc(28px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}
+main{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:30px 22px 26px;text-align:center;box-shadow:var(--sh)}
+.logo{width:62px;height:62px;margin:0 auto 16px;display:grid;place-items:center;border-radius:20px;background:var(--soft);font:34px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+h1{font-size:21px;line-height:27px;margin:0 0 6px;font-weight:650;letter-spacing:-.02em}
+main>p{color:var(--mut);font-size:14px;line-height:20px;margin:0 0 22px}
+a.btn,.pw button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border:0;border-radius:13px;background:var(--brand);color:#fff;font:650 15px/1 inherit;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
+a.btn:hover,.pw button:hover{background:#0b84e0}
+a.btn:active,.pw button:active{transform:scale(.985)}
+.err{color:#ed4956;font-size:14px;line-height:20px;margin:0 0 18px}
+.pw{display:grid;gap:10px}
+.pw input{height:48px;border:1px solid var(--line);border-radius:13px;background:var(--soft);color:var(--ink);padding:0 14px;font:15px/1 inherit;transition:border-color .15s,box-shadow .15s}
+.pw input::placeholder{color:var(--mut)}
+.pw input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--ring)}
+.pw input[readonly]{color:var(--mut);background:transparent}
+.pw input[readonly]:focus{border-color:var(--line);box-shadow:none}
+.or{display:flex;align-items:center;gap:14px;color:var(--mut);font-size:11px;font-weight:650;letter-spacing:.08em;margin:18px 0}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.hint{color:var(--mut);font-size:12px;line-height:17px;margin:14px 0 0}
+.pitch{display:flex;flex-direction:column;gap:18px}
+.pitch h2{font-size:19px;line-height:26px;margin:0;font-weight:650;letter-spacing:-.02em}
+.pitch>p{color:var(--mut);font-size:14px;line-height:21px;margin:0}
 .pitch ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
-.pitch li{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:21px}
-.pitch li b{display:block;font-weight:600}
-.pitch li span{opacity:.68;font-size:13px;line-height:19px}
-.pitch .dot{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor;margin-top:7px;opacity:.5}
-.pitch .by{font-size:12px;opacity:.5;margin-top:4px}
-.pitch .by a{color:inherit;text-decoration:underline}
-.entrar{display:grid;place-items:center;padding:40px 24px}
-@media (max-width:860px){.lado{grid-template-columns:1fr;min-height:auto}.pitch{padding:40px 24px;gap:18px}.pitch h2{font-size:24px;line-height:31px}.entrar{padding:32px 24px 48px}}
-.logo{width:56px;height:56px;margin:0 auto 18px;display:grid;place-items:center;font:52px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
-h1{font-size:22px;line-height:28px;margin:0 0 6px}p{color:var(--mut);margin:0 0 28px}
-a.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:44px;border-radius:10px;background:#0095f6;color:#fff;font-weight:600;text-decoration:none}
-a.btn:hover{background:#1877f2}.err{color:#ed4956;margin:0 0 18px}.alt{display:block;margin-top:22px;color:var(--mut);font-size:12px;text-decoration:none}
-.pw{display:grid;gap:8px}.pw input{height:40px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:0 12px;font:inherit}
-.pw input[readonly]{color:var(--mut)}.pw button{height:44px;border:0;border-radius:10px;background:#0095f6;color:#fff;font:600 14px/1 inherit;cursor:pointer}
-.or{display:flex;align-items:center;gap:14px;color:var(--mut);font-size:12px;font-weight:600;margin:20px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
-.hint{color:var(--mut);font-size:12px;margin:10px 0 0}
-</style></head><body><div class="lado"><aside class="pitch">
-<h2>Suas DMs do Instagram, respondidas sozinhas.</h2>
-<p>Comentou a palavra-chave no seu post? Recebe a sua DM com o link em cerca de um segundo — de dia, de madrugada, no domingo.</p>
-<ul>
-<li><span class="dot"></span><div><b>Comentário vira conversa</b><span>Palavra-chave no post, no reel ou no story dispara a DM automaticamente.</span></div></li>
-<li><span class="dot"></span><div><b>Catálogo que desliza</b><span>Carrossel de imagens com botão em cada cartão, para preço, pacote ou produto.</span></div></li>
-<li><span class="dot"></span><div><b>Contatos que viram lista</b><span>Nome e WhatsApp pedidos na conversa, prontos para baixar ou mandar ao seu SMS.</span></div></li>
-<li><span class="dot"></span><div><b>Atende enquanto você dorme</b><span>Responde na sua voz, dentro das regras da Meta, e chama você quando precisa.</span></div></li>
-</ul>
-<p class="by">Desenvolvido por <a href="https://www.instagram.com/jviola.oficial/" target="_blank" rel="noopener noreferrer">João Viola</a></p>
-</aside><div class="entrar"><main>
+.pitch li{display:flex;gap:12px;align-items:flex-start}
+.pitch li b{display:block;font-size:14px;line-height:20px;font-weight:600}
+.pitch li span{display:block;color:var(--mut);font-size:13px;line-height:19px;margin-top:2px}
+.tick{flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;background:var(--soft);color:var(--brand);display:grid;place-items:center;font-size:12px;font-weight:700}
+.by{color:var(--mut);font-size:12px;line-height:17px;margin:4px 0 0}
+.by a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line)}
+.by a:hover{border-color:var(--brand)}
+@media (min-width:900px){
+  .wrap{width:min(1000px,100%);display:grid;grid-template-columns:1fr 390px;gap:80px;align-items:center;padding:56px 40px}
+  main{order:2;padding:36px 32px 30px}
+  .pitch{order:1;gap:22px}
+  .pitch h2{font-size:32px;line-height:40px}
+  .pitch>p{font-size:15px;line-height:23px}
+  .by{margin-top:8px}
+}
+</style></head><body><div class="wrap">
+<main>
 <div class="logo" aria-hidden="true">${logoMark(brand.logo)}</div>
 <h1>${brand.name}</h1><p>${phone ? `Entre no ${brand.name}.` : `Entre com a conta do Instagram em que o ${brand.name} roda.`}</p>
 ${error ? `<p class="err">${error.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}</p>` : ""}
 ${phone ? `${pw}<p class="hint">Você fica logado por 90 dias. Seu celular pode salvar isso e preencher com Face ID.</p>` : `<div class="ig">${ig}<div class="or">OU</div></div>${pw}`}
-</main></div></div>${unified ? "" : `<script>/* iPads and "desktop site" phones look like a Mac to the server: drop the Instagram button on touch screens */
+</main>
+<aside class="pitch">
+<h2>Suas DMs do Instagram, respondidas sozinhas.</h2>
+<p>Comentou a palavra-chave no seu post? Recebe a sua DM com o link em cerca de um segundo — de dia, de madrugada, no domingo.</p>
+<ul>
+<li><span class="tick" aria-hidden="true">✓</span><div><b>Comentário vira conversa</b><span>Palavra-chave no post, no reel ou no story dispara a DM automaticamente.</span></div></li>
+<li><span class="tick" aria-hidden="true">✓</span><div><b>Catálogo que desliza</b><span>Carrossel de imagens com botão em cada cartão, para preço, pacote ou produto.</span></div></li>
+<li><span class="tick" aria-hidden="true">✓</span><div><b>Contatos que viram lista</b><span>Nome e WhatsApp pedidos na conversa, prontos para baixar ou mandar ao seu SMS.</span></div></li>
+<li><span class="tick" aria-hidden="true">✓</span><div><b>Atende enquanto você dorme</b><span>Responde na sua voz, dentro das regras da Meta, e chama você quando precisa.</span></div></li>
+</ul>
+<p class="by">Desenvolvido por <a href="https://www.instagram.com/jviola.oficial/" target="_blank" rel="noopener noreferrer">João Viola</a></p>
+</aside>
+</div>${unified ? "" : `<script>/* iPads and "desktop site" phones look like a Mac to the server: drop the Instagram button on touch screens */
 if (navigator.maxTouchPoints > 1) document.querySelectorAll(".ig").forEach((e) => e.remove());</script>`}</body></html>`,
     { status: error ? 403 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
