@@ -106,13 +106,17 @@ export const isUseful = (c: Capture) => Boolean(c.phone);
 
 export const confirmLine = (c: Capture) => (c.phone ? prettyPhone(c.phone) : "");
 
-// CSV para carregar na ferramenta de SMS. Separador ponto e vírgula e BOM: é o que o Excel em português abre sem
-// pedir assistente de importação. O telefone sai entre aspas para a planilha não comer o "+" nem virar número.
+// CSV no formato do template do dono: três colunas e nada mais. Sem @ do Instagram, sem nome da automação, sem
+// data — isso tudo fica no painel, que é onde serve. O arquivo é para carregar noutra ferramenta, e coluna a mais
+// ali vira trabalho de limpeza para quem importa.
+//
+// O telefone sai SEM o "+" (244923000000), como no template: muitas ferramentas de SMS recusam o sinal. Continua
+// entre aspas para a planilha não tratar como número e comer o zero ou virar notação científica.
 export function toCsv(rows: Capture[]): string {
   const esc = (v: string | null) => `"${(v ?? "").replace(/"/g, '""')}"`;
-  const dia = (ms: number | null) => (ms ? new Date(ms).toISOString().slice(0, 19).replace("T", " ") : "");
-  const head = ["nome", "telefone", "email", "instagram", "automacao", "capturado_em"].join(";");
-  const body = rows.map((c) => [esc(c.name), esc(c.phone), esc(c.email), esc(c.username), esc(c.automation), esc(dia(c.done_at))].join(";"));
+  const semMais = (t: string | null) => (t ?? "").replace(/^\+/, "");
+  const head = ["nome", "telefone", "email"].join(";");
+  const body = rows.map((c) => [esc(c.name), esc(semMais(c.phone)), esc(c.email)].join(";"));
   return `\uFEFF${[head, ...body].join("\r\n")}\r\n`;
 }
 
