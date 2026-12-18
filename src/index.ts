@@ -12,6 +12,7 @@ import { consoleRoute } from "./dashboard";
 import { fillMessageKeys, getLead, getSetting, recordInbound, setSetting } from "./db";
 import { flowClick, flowSignals, handlePostback, handleRead, inboundFlow, parsePostbacks, parseReads, pendingFlow, resumeInbound, runDueFlows } from "./flows";
 import { handleClick } from "./links";
+import { botSignal, canTry, esperaTexto, failed, ipOf, passed, sameSecret, sweepTries } from "./guard";
 import { clickRows, clicksCsv, handleShort, listLinks } from "./shortlinks";
 import { qrSvg } from "./qr";
 import { linksCampaigns, linksDashboard, linksFolders, linksList, linksPost, linksQr, linksStats } from "./admin_links";
@@ -324,8 +325,25 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     if (pathname === "/auth/start" || pathname === "/auth/login" || pathname === "/auth/callback") return handleAuth(req, env, pathname);
     if (pathname === "/login" && req.method === "POST") {
       // The password form: same 90-day cookie as Instagram login, so a phone signs in once.
-      const pw = String((await req.formData().catch(() => null))?.get("password") ?? "");
-      if (!env.ADMIN_PASSWORD || pw !== env.ADMIN_PASSWORD) return loginPage("Senha incorreta.", req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env));
+      // Antes da senha vem o limite (src/guard.ts): sem ele um robô tenta milhares por minuto neste endereço.
+      const agora = Date.now();
+      const ip = ipOf(req);
+      const pode = await canTry(env.DB, ip, agora);
+      if (!pode.ok) {
+        return loginPage(esperaTexto(pode.segundos), req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env), { status: 429, retryAfter: pode.segundos });
+      }
+      const form = await req.formData().catch(() => null);
+      const pw = String(form?.get("password") ?? "");
+      // Isca preenchida ou formulário devolvido rápido demais = robô. Conta como erro, e nem olha a senha.
+      const robo = form ? botSignal(form, agora) : "sem formulário";
+      if (robo || !env.ADMIN_PASSWORD || !sameSecret(pw, env.ADMIN_PASSWORD)) {
+        const espera = await failed(env, ip, agora);
+        return loginPage(espera ? esperaTexto(espera) : "Senha incorreta.", req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env), {
+          status: espera ? 429 : 403,
+          retryAfter: espera || undefined,
+        });
+      }
+      await passed(env.DB, ip);
       return new Response(null, { status: 303, headers: { Location: `${new URL(req.url).origin}/admin/dashboard`, "Set-Cookie": await sessionCookie(env, Date.now()) } });
     }
     if (pathname === "/login") return (await role(req, env)) === "admin" ? Response.redirect(`${new URL(req.url).origin}/admin/dashboard`, 302) : loginPage(null, req, Boolean(env.META_LOGIN_CONFIG_ID), await brandOf(env));
@@ -384,8 +402,21 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
         return Response.redirect(`${new URL(req.url).origin}/login`, 302);
       }
       if (!who) {
+        const agora = Date.now();
+        const ip = ipOf(req);
+        const pode = await canTry(env.DB, ip, agora);
+        if (!pode.ok) {
+          return new Response(esperaTexto(pode.segundos), { status: 429, headers: { "Retry-After": String(pode.segundos) } });
+        }
+        // Só conta como tentativa quem mandou uma senha: um GET sem cabeçalho é o navegador a pedir o pedido.
+        if (req.headers.get("Authorization")) {
+          const espera = await failed(env, ip, agora);
+          if (espera) return new Response(esperaTexto(espera), { status: 429, headers: { "Retry-After": String(espera) } });
+        }
         return new Response("login required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="fewchat"' } });
       }
+      // Entrou com senha: a ficha daquele endereço fica limpa.
+      if (req.headers.get("Authorization")) ctx.waitUntil(passed(env.DB, ipOf(req)));
       if (pathname === "/admin/password") return Response.redirect(`${new URL(req.url).origin}/admin/dashboard`, 302);
       if (pathname.startsWith("/admin/media/")) return mediaRoute(env.DB, req, pathname, who === "review");
       if (pathname === "/admin/live/ws") return env.LIVE ? env.LIVE.get(env.LIVE.idFromName("inbox")).fetch(req) : new Response("live updates off", { status: 501 });
@@ -464,6 +495,7 @@ export default {
           cronStep(e, "skool roster", Date.now(), () => syncRoster(e, Date.now())), // members + churned, so the setter never pitches a customer
           cronStep(e, "skool facts", Date.now(), () => refreshCommunity(e, Date.now())), // call times, size, activity, classroom
           cronStep(e, "learn", Date.now(), () => learnFromHandoffs(e, Date.now())), // The owner's own answers to handoffs become knowledge
+          cronStep(e, "login tries", Date.now(), () => sweepTries(e.DB, Date.now())), // a ficha de quem já cumpriu o bloqueio
           cronStep(e, "funnel moves", Date.now(), () => refreshMoves(e, Date.now())), // the funnel's furthest move per lead
           // Held, a retry would only use up one of the comment's tries.
           cronStep(e, "comment queue", Date.now(), async () => metaHeld() || drainComments(e.DB, await getSetting(e.DB, "ig_token"), e.SKOOL_LINK, Date.now())),

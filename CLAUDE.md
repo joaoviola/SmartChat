@@ -127,6 +127,28 @@ estar impresso; o código, não. Seis abas: Painel, Meus links, Estatísticas, C
   `qr.ts`? Esse teste é o que diz se ainda funciona.
 
 
+## A porta de entrada (`src/guard.ts`)
+
+O console fica num endereço público e a senha é a única coisa entre ele e qualquer um. Teste: `test/guard.test.ts`.
+
+- **Limite por endereço de rede**, em D1 (`login_tries`, `migrations/login_tries.sql`) — **nunca em memória**: cada
+  requisição do Worker pode cair num isolado diferente, e um contador em memória seria zerado a cada vez.
+  5 erros livres numa janela de 15 min (erro de digitação não tranca ninguém), depois bloqueio dobrando de
+  1 min até 6 h. Acertar limpa a ficha; o cron varre o que já não conta.
+- **Teto geral**: 60 falhas de todos os endereços na janela = ataque com IPs rodando, e aí endereço novo tem
+  direito a um erro só. Sem isso o limite por endereço sozinho não segura um ataque distribuído.
+- **Vale para os dois caminhos.** O formulário (`POST /login`) e o basic auth do bloco `/admin` usam a mesma
+  senha: limitar só um deixaria o outro aberto. No basic auth só conta como tentativa quem mandou um
+  `Authorization` — um GET sem cabeçalho é o navegador a pedir o pedido.
+- **Isca e relógio** (`ISCA`, `botSignal`): um campo que pessoa nenhuma vê e robô de formulário preenche, e a
+  hora em que a página abriu, para barrar quem devolve o formulário em menos de 1,2 s. Os dois contam como erro.
+  Não substituem o limite — um robô pode forjar o relógio, e aí cai nele. O campo é escondido **fora da tela**,
+  nunca com `display:none`, que muito robô já detecta.
+- **Senha comparada em tempo constante** (`sameSecret`), e a mensagem de erro nunca diz quantas tentativas
+  faltam nem se a senha existe.
+- Alerta no telefone (ntfy, `ALERT_TOPIC`) a partir do terceiro bloqueio seguido do mesmo endereço, no máximo
+  um por hora.
+
 ## Rules
 
 - Bots reply only within 24h of the lead's last message. Humans (you, from the Instagram app) have no limit.

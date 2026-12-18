@@ -7,6 +7,7 @@ import * as db from "./db";
 import { graph, hmacHex } from "./meta";
 import type { Env } from "./setter";
 import { DARK, DEFAULT_BRAND, faviconFor, LIGHT, LOGO, logoMark } from "./theme";
+import { ISCA } from "./guard";
 
 const COOKIE = "dms_session";
 const TTL_S = 90 * 24 * 60 * 60;
@@ -46,10 +47,21 @@ export async function ownerId(env: Env): Promise<string | null> {
 // com a senha (que continua, e o Keychain / Face ID preenchem).
 export const isPhone = (req: Request | null) => /iPhone|iPad|iPod|Android/i.test(req?.headers.get("User-Agent") ?? "");
 
-export function loginPage(error: string | null = null, req: Request | null = null, unified = false, brand = { name: DEFAULT_BRAND, logo: LOGO }): Response {
+export function loginPage(
+  error: string | null = null,
+  req: Request | null = null,
+  unified = false,
+  brand = { name: DEFAULT_BRAND, logo: LOGO },
+  o: { status?: number; retryAfter?: number } = {},
+): Response {
   const phone = isPhone(req) && !unified; // no Unified login o botão vale também no celular
   const ig = `<a class="btn" href="/auth/login">Entrar com o Instagram</a>`;
+  // A isca (`ISCA`, em guard.ts) é um campo que pessoa nenhuma vê e robô de formulário preenche; `t` é a hora
+  // em que a página abriu, para barrar quem devolve o formulário em menos de um segundo. Nenhum dos dois
+  // substitui o limite de tentativas — eles só evitam que o robô comum chegue a gastar uma.
   const pw = `<form method="post" action="/login" class="pw">
+<div class="isca" aria-hidden="true"><input name="${ISCA}" tabindex="-1" autocomplete="off"></div>
+<input type="hidden" name="t" value="${Date.now()}">
 <input name="username" autocomplete="username" value="${IG_HANDLE}" readonly aria-label="Conta">
 <input name="password" type="password" autocomplete="current-password" placeholder="Senha de acesso" required aria-label="Senha deste app">
 <button>Entrar</button>
@@ -85,6 +97,7 @@ a.btn:active,.pw button:active{transform:scale(.985)}
 .or{display:flex;align-items:center;gap:14px;color:var(--mut);font-size:11px;font-weight:650;letter-spacing:.08em;margin:18px 0}
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .hint{color:var(--mut);font-size:12px;line-height:17px;margin:14px 0 0}
+.isca{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .pitch{display:flex;flex-direction:column;gap:18px}
 .pitch h2{font-size:19px;line-height:26px;margin:0;font-weight:650;letter-spacing:-.02em}
 .pitch>p{color:var(--mut);font-size:14px;line-height:21px;margin:0}
@@ -124,6 +137,16 @@ ${phone ? `${pw}<p class="hint">Você fica logado por 90 dias. Seu celular pode 
 </aside>
 </div>${unified ? "" : `<script>/* iPads and "desktop site" phones look like a Mac to the server: drop the Instagram button on touch screens */
 if (navigator.maxTouchPoints > 1) document.querySelectorAll(".ig").forEach((e) => e.remove());</script>`}</body></html>`,
-    { status: error ? 403 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+    {
+      status: o.status ?? (error ? 403 : 200),
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY", // ninguém põe a tela de entrada dentro de um iframe seu
+        ...(o.retryAfter ? { "Retry-After": String(o.retryAfter) } : {}),
+      },
+    },
   );
 }
