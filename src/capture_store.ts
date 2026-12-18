@@ -149,3 +149,13 @@ export const captureCounts = async (d1: D1Database): Promise<{ total: number; en
     .first<{ total: number; enviados: number | null; falhando: number | null }>();
   return { total: r?.total ?? 0, enviados: r?.enviados ?? 0, falhando: r?.falhando ?? 0 };
 };
+
+// O contato que esta pessoa já deu, em qualquer automação. Quem já está na base não é perguntado de novo: pedir o
+// WhatsApp a cada visita cansa quem já decidiu, e ainda duplicaria a mesma pessoa no CSV.
+export const knownContact = (d1: D1Database, lead: string): Promise<Capture | null> =>
+  d1
+    .prepare(`SELECT * FROM captures WHERE subscriber_id = ?1 AND done_at IS NOT NULL AND phone IS NOT NULL ORDER BY done_at DESC LIMIT 1`)
+    .bind(lead)
+    .first<Capture>();
+
+export const hasContact = async (d1: D1Database, lead: string): Promise<boolean> => Boolean(await knownContact(d1, lead));

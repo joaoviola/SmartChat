@@ -13,7 +13,7 @@ import { DB_BLIP, logError } from "./health";
 import { findByName, loadGraph, moreOf, publish, triggersOf, type ActionItem, type Bubble, type CollectData, type Graph, type ImageData, type MessageData, type Node, type QuickReply, type Rule, type Variant } from "./graph";
 import { fillLink } from "./manychat";
 import { mapFor } from "./named_links";
-import { answer, isUseful, openCapture, openFor } from "./capture_store";
+import { answer, hasContact, isUseful, openCapture, openFor } from "./capture_store";
 import { fetchProfile, graph, messagingOf, metaHeld, metaHeldUntil, midKey, RATE_LIMITED, senderAction, subscribe, type MetaEvent, type Routed } from "./meta";
 import { pace, type Env } from "./setter";
 
@@ -379,6 +379,10 @@ async function check(run: Run, r: Rule): Promise<boolean> {
     case "paused":
       yes = (await db.getLead(d, run.lead))?.status === "paused";
       break;
+    case "has_contact":
+      // Já deu nome e telefone em alguma automação. Serve para saudar quem volta em vez de repetir o pedido.
+      yes = await hasContact(d, run.lead);
+      break;
   }
   return r.op === "not" ? !yes : yes;
 }
@@ -436,6 +440,9 @@ async function step(run: Run, n: Node): Promise<string | null> {
       return target(run.g, n.id, "next");
     case "collect": {
       const cd = n.data as CollectData;
+      // Já deu o contato antes: não pergunta de novo. Sai direto por "capturado", que é onde o fluxo segue para a
+      // saudação de quem volta. Perguntar o WhatsApp a cada visita cansa quem já decidiu e duplicaria o CSV.
+      if (cd.skip_known !== false && (await hasContact(d, run.lead))) return target(run.g, n.id, "captured");
       if (!inWindow(await db.getLead(d, run.lead), run.now)) return null;
       const lead = await db.getLead(d, run.lead);
       const t = await d.prepare(`SELECT name FROM triggers WHERE id = ?1`).bind(run.t.id).first<{ name: string | null }>();

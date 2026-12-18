@@ -143,7 +143,10 @@ describe("favicon", () => {
     const env = makeEnv();
     const login = await (await worker.fetch(new Request("https://x/login"), env, ctx)).text();
     expect(login).toContain('<link rel="icon" href="data:image/svg+xml,');
-    expect(decodeURIComponent(login)).toContain("📫");
+    // Decodifica só o href do ícone: a página inteira tem "%" no CSS (border-radius:50%), e decodeURIComponent
+    // estoura nisso. O que importa aqui é o emoji estar dentro do favicon.
+    const href = login.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]*)"/)?.[1] ?? "";
+    expect(decodeURIComponent(href)).toContain("📫");
     const ico = await worker.fetch(new Request("https://x/favicon.ico"), env, ctx);
     expect(ico.headers.get("Content-Type")).toBe("image/svg+xml");
     expect(await ico.text()).toContain("📫");

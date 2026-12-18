@@ -39,6 +39,7 @@ export interface ImageCard {
 // Pedir contato. DM não tem formulário, então o fluxo pergunta e a pessoa responde na conversa (src/capture.ts).
 // O telefone é o que importa: sem ele a captura não serve para SMS. E-mail é opcional por configuração.
 export interface CollectData {
+  skip_known?: boolean; // ausente ou true = quem já deu o contato passa direto pela saída "capturado"
   ask_name: string;
   ask_phone: string;
   ask_email: string; // vazio = não pede e-mail
@@ -48,7 +49,7 @@ export interface ImageData {
   cards: ImageCard[];
 }
 export interface Rule {
-  field: "tag" | "stage" | "keyword" | "follows" | "paused";
+  field: "tag" | "stage" | "keyword" | "follows" | "paused" | "has_contact";
   op: "is" | "not";
   value: string;
 }
@@ -104,7 +105,7 @@ export const EXTRA_SOURCES: Source[] = ["dm", "story", "mention"];
 export const MAX_TRIGGERS = 10;
 export const STAGES = ["opener", "lead", "qualify", "pitch", "link_sent", "joined", "closed"];
 const ACTIONS: ActionItem["type"][] = ["add_tag", "remove_tag", "set_stage", "pause_ai", "resume_ai", "handoff", "start_automation"];
-const FIELDS: Rule["field"][] = ["tag", "stage", "keyword", "follows", "paused"];
+const FIELDS: Rule["field"][] = ["tag", "stage", "keyword", "follows", "paused", "has_contact"];
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v : v == null ? "" : String(v)).slice(0, max);
 const num = (v: unknown, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);

@@ -255,7 +255,7 @@ var SRC = {
   welcome: "Conversa nova (a primeira mensagem dela)",
   none: "Só por botão, Iniciador de Conversa ou outra automação"
 };
-var FIELDS = { tag: "Etiqueta", stage: "Estágio", keyword: "A última mensagem dela contém", follows: "Te segue", paused: "A IA está pausada para ela" };
+var FIELDS = { tag: "Etiqueta", stage: "Estágio", keyword: "A última mensagem dela contém", follows: "Te segue", paused: "A IA está pausada para ela", has_contact: "Já deu o contato" };
 var ACTS = { add_tag: "Adicionar etiqueta", remove_tag: "Remover etiqueta", set_stage: "Definir estágio", pause_ai: "Pausar a IA", resume_ai: "Religar a IA", handoff: "Repassar para o closer de IA (encerra o fluxo)", start_automation: "Iniciar outra automação" };
 
 // ---------- tiny DOM helper ----------
@@ -574,6 +574,15 @@ function collectForm(n) {
 function collectFields(n) {
   var d = n.data, out = [];
   out.push(h("p", { class: "hint", text: "As perguntas saem UMA DE CADA VEZ: a seguinte so vai depois da pessoa responder a anterior. Nao caem juntas. O telefone e normalizado para +244 (Angola); numero de outro pais passa se vier com o codigo." }));
+  out.push(h("div", { class: "opt" }, [
+    h("div", null, [h("div", { class: "t", text: "Não perguntar a quem já deu" }), h("div", { class: "d", text: "Quem já está na base passa direto pela saída Capturado, para você saudar em vez de repetir o pedido." })]),
+    h("label", { class: "switch" }, [(function () {
+      var cx = h("input", { type: "checkbox" });
+      cx.checked = d.skip_known !== false;
+      cx.onchange = function () { d.skip_known = cx.checked; changed(true); };
+      return cx;
+    })(), h("span")])
+  ]));
   out.push(lbl("Pergunta do nome"));
   out.push(inp(d.ask_name, function (v) { d.ask_name = v; }, { rows: 2, maxlength: 300 }));
   out.push(lbl("Pergunta do telefone"));
@@ -813,6 +822,7 @@ function ruleText(r) {
     case "stage": return "Estágio " + (not ? "isn't " : "is ") + (r.value || "…");
     case "keyword": return "Última mensagem " + (not ? "doesn't contain " : "contains ") + (r.value || "…");
     case "follows": return not ? "Não te segue" : "Te segue";
+    case "has_contact": return not ? "Ainda não deu o contato" : "Já deu o contato";
     case "paused": return not ? "AI is on for them" : "AI is paused for them";
   }
   return "";

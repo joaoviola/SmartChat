@@ -1,7 +1,7 @@
 // A conversa como formulário: cada resposta avança um passo, erro repergunta uma vez, e teimar não prende ninguém.
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeD1 } from "./d1shim";
-import { answer, expireStale, isUseful, MAX_TRIES, openCapture, openFor, type Capture } from "../src/capture_store";
+import { answer, expireStale, hasContact, isUseful, knownContact, MAX_TRIES, openCapture, openFor, type Capture } from "../src/capture_store";
 
 let DB: D1Database;
 const T0 = 1_800_000_000_000;
@@ -89,5 +89,27 @@ describe("captura pela conversa", () => {
     expect(await expireStale(DB, T0 + 23 * 3600_000)).toBe(0); // ainda dentro
     expect(await expireStale(DB, T0 + 25 * 3600_000)).toBe(1); // fora: não há como reperguntar
     expect(await openFor(DB, "L4")).toBeNull();
+  });
+
+  // Quem já deu o contato não é perguntado de novo: cansa quem já decidiu e duplicaria a mesma pessoa no CSV.
+  it("knows who already gave a contact, and who did not", async () => {
+    expect(await hasContact(DB, "L9")).toBe(false);
+
+    const c = await abrir("L9");
+    await responder(c, "Osvaldo");
+    await responder(await atual("L9"), "923 000 000");
+    expect(await hasContact(DB, "L9")).toBe(true);
+
+    const guardado = await knownContact(DB, "L9");
+    expect(guardado?.name).toBe("Osvaldo");
+    expect(guardado?.phone).toBe("+244923000000");
+  });
+
+  it("does not count someone who gave up without a phone", async () => {
+    const c = await abrir("L10");
+    await responder(c, "Ana");
+    for (let i = 0; i <= MAX_TRIES; i++) await responder(await atual("L10"), "não sei");
+    // Fechou sem telefone: para o sistema essa pessoa ainda não deu o contato, e será perguntada de novo.
+    expect(await hasContact(DB, "L10")).toBe(false);
   });
 });
