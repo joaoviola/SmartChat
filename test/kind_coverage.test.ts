@@ -8,6 +8,7 @@
 // num switch com default. Este teste percorre cada kind de verdade — pelo sanitize, pela validação e pelo
 // runtime — e exige que sobreviva. Um kind novo sem tratamento derruba a suíte aqui.
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { sanitize, validate, ports, type Graph, type Kind, type Node, type TriggerCfg } from "../src/graph";
 
 const GATILHO: TriggerCfg = { source: "dm", keyword: "oi", media_id: null, public_reply: null };
@@ -68,5 +69,19 @@ describe("todo kind sobrevive ao caminho completo", () => {
     const velho = sanitize(comNo({ id: "i", kind: "image", x: 0, y: 0, data: {} }), GATILHO);
     expect(() => validate(velho)).not.toThrow();
     expect(() => ports(velho.nodes.find((x) => x.id === "i")!)).not.toThrow();
+  });
+});
+
+// A captura lê o nó de volta do banco para saber as perguntas. Escrevi `node_id` onde a coluna é `id`: a consulta
+// não achava nada, a pergunta seguinte saía vazia, o envio abortava em silêncio e o fluxo parecia morto depois do
+// nome. Typecheck não pega nome de coluna. Este teste bate as colunas que o código usa contra o schema de verdade.
+describe("as consultas usam colunas que existem", () => {
+  it("never reads flow_nodes by node_id, a column that table does not have", () => {
+    // Escrevi `node_id` onde a coluna é `id`: a consulta não achava nada, a pergunta seguinte saía vazia, o envio
+    // abortava em silêncio, e o fluxo parecia morto logo depois do nome. Typecheck não pega nome de coluna.
+    const flows = readFileSync("src/flows.ts", "utf8");
+    // node_id não existe em flow_nodes: a coluna é `id`. Uma consulta assim lê nada e o passo morre em silêncio.
+    const errada = flows.match(/FROM flow_nodes[^`]*node_id/i);
+    expect(errada?.[0] ?? null).toBeNull();
   });
 });

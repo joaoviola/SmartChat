@@ -747,7 +747,7 @@ function card(n) {
         h("div", { class: "cx" }, [
           c.title ? h("div", { class: "tx", text: c.title }) : null,
           c.subtitle ? h("div", { class: "ln" }, h("small", { text: c.subtitle })) : null,
-          c.button && c.button.title ? h("div", { class: "bt" }, [c.button.title, c.button.url !== undefined ? h("span", { icon: "link" }) : null, c.button.url === undefined ? port(n.id, c.button.id) : null]) : null
+          c.button && c.button.title ? h("div", { class: "bt" }, [c.button.title, c.button.url !== undefined ? h("span", { icon: "link" }) : null]) : null
         ])
       ]);
     }));
@@ -772,6 +772,16 @@ function card(n) {
     };
     body.push(strip);
     if ((d.cards || []).length > 1) body.push(h("div", { class: "ln" }, h("small", { text: d.cards.length + " cartões · a pessoa desliza de lado" })));
+    // Uma saída por botão de próximo passo. Dentro do cartão o ponto de ligação ficava cortado pela tira que rola,
+    // então quem usa só enxergava a saída geral e achava que o bloco tinha uma só.
+    var pp = st.ports || {};
+    (d.cards || []).forEach(function (c) {
+      if (!c.button || !c.button.title || c.button.url !== undefined) return;
+      body.push(h("div", { class: "br" }, [
+        h("span", null, [c.button.title, c.title ? h("small", { text: " · " + c.title }) : null, h("small", { text: " " + fmt(pp[c.button.id]) })]),
+        port(n.id, c.button.id)
+      ]));
+    });
     foot = nextRow(n);
   } else if (n.kind === "delay") {
     body.push(statsRow([[fmt((st.waiting || 0) + (st.passed || 0)), "Geral"], [fmt(st.waiting), "Esperando"], [fmt(st.passed), "Passaram"]]));

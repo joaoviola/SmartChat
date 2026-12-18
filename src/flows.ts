@@ -687,7 +687,7 @@ async function runTap(env: FlowEnv, token: string, leadId: string, send: FlowSen
 export async function continueCapture(env: Env, token: string, lead: string, text: string, now: number): Promise<boolean> {
   const aberta = await openFor(env.DB, lead);
   if (!aberta || !text.trim()) return false;
-  const node = await env.DB.prepare(`SELECT data FROM flow_nodes WHERE trigger_id = ?1 AND node_id = ?2`).bind(aberta.trigger_id, aberta.node_id).first<{ data: string }>();
+  const node = await env.DB.prepare(`SELECT data FROM flow_nodes WHERE trigger_id = ?1 AND id = ?2`).bind(aberta.trigger_id, aberta.node_id).first<{ data: string }>();
   const cd = (node ? (JSON.parse(node.data) as CollectData) : { ask_name: "", ask_phone: "", ask_email: "", thanks: "" }) as CollectData;
   const pedeEmail = Boolean(cd.ask_email?.trim());
 
@@ -695,7 +695,10 @@ export async function continueCapture(env: Env, token: string, lead: string, tex
   const diga = (t: string) => sendFlowText(env, token, lead, aberta.trigger_id, aberta.node_id, t, now);
 
   if (r.kind === "ask") {
-    const pergunta = r.step === "name" ? cd.ask_name : r.step === "phone" ? cd.ask_phone : cd.ask_email;
+    // Sem o texto configurado, usa um padrão: antes, pergunta vazia fazia sendFlowText voltar sem enviar nada e a
+    // captura ficava aberta para sempre, parecendo que o fluxo tinha morrido.
+    const padrao = { name: "como posso te chamar?", phone: "perfeito! e qual o seu WhatsApp?", email: "e seu e-mail? (ou responda \"pular\")", done: "" };
+    const pergunta = (r.step === "name" ? cd.ask_name : r.step === "phone" ? cd.ask_phone : cd.ask_email) || padrao[r.step];
     // Errou: repete a pergunta com um exemplo, em vez de só dizer "inválido".
     const dica = !r.retry ? "" : r.step === "phone" ? " (ex.: 923 000 000, ou com o código do país se for de fora)" : r.step === "email" ? ' (ou responda "pular")' : "";
     await diga(`${pergunta}${dica}`);
