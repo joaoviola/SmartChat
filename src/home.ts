@@ -221,7 +221,7 @@ export async function homePage(env: Env, who: Role, range: Range, now: number, t
 
   const problemsCard = problems.length
     ? `<div class="card"><div class="ph"><div><h2>Problemas de entrega</h2><p>O que falhou ao enviar nas últimas 24 horas. Seu celular recebe um alerta quando um deles se repete.</p></div></div>
-${problems.map((p) => `<div class="row"><span><b>${esc(p.kind)} ×${p.n}</b><br><small>${esc((p.detail ?? "").split("\n")[0].slice(0, 200))}</small></span><span class="st">${agoLong(now - p.last_at)}</span></div>`).join("")}</div>`
+${problems.map((p) => `<div class="row"><span><b>${esc(p.kind)} ×${p.n}</b><br><small>${esc((p.detail ?? "").split("\n")[0].slice(0, 200))}</small></span><span class="st">${now - p.last_at > 15 * 60_000 ? `parou · ${agoLong(now - p.last_at)}` : agoLong(now - p.last_at)}</span></div>`).join("")}</div>`
     : "";
 
   const ranges = (Object.keys(RANGES) as Range[])
