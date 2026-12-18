@@ -12,6 +12,8 @@ import { consoleRoute } from "./dashboard";
 import { fillMessageKeys, getLead, getSetting, recordInbound, setSetting } from "./db";
 import { flowClick, flowSignals, handlePostback, handleRead, inboundFlow, parsePostbacks, parseReads, pendingFlow, resumeInbound, runDueFlows } from "./flows";
 import { handleClick } from "./links";
+import { handleShort } from "./shortlinks";
+import { linksPage, linksPost } from "./admin_links";
 import { getSubscriber, parseInbound } from "./manychat";
 import { authorizeUrl, exchangeCode, exchangeUnified, graph, graphUnheld, fetchProfile, parseComments, parseMessageUpdates, parseParts, parseReplies, parseSignedRequest, parseWebhook, linkedPage, pageShared, subscribe, subscribeTaps, unifiedToken, metaBusy, metaHeld, useAccount, useMetaState, useOtherToken, usePage, verifySignature } from "./meta";
 import { applyUpdate, mediaRoute, saveParts, saveReplyTo } from "./attachments";
@@ -389,11 +391,29 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
       const e = await withSettings(env);
       if (pathname.startsWith("/admin/flows")) return req.method === "POST" ? flowsAdminPost(e, req, pathname, who) : flowsPage(e, req, pathname, who);
       if (pathname.startsWith("/admin/automations/") && req.method === "POST") return flowsAdminPost(e, req, pathname, who);
+      if (pathname === "/admin/links/salvar" && req.method === "POST") {
+        if (who !== "admin") return new Response("forbidden", { status: 403 });
+        return linksPost(e, req);
+      }
+      if (pathname === "/admin/links") {
+        if (who !== "admin") return new Response("forbidden", { status: 403 });
+        const q = new URL(req.url).searchParams;
+        return linksPage(e, req, who, { ok: q.get("ok"), editar: q.get("editar"), ver: q.get("ver") === "arquivados" });
+      }
       const own = await consoleRoute(e, req, pathname, who);
       if (own) return own;
       if (req.method === "POST") return handleAdminPost(e, req, pathname, who);
       if (pathname === "/admin/automations") return automationsPage(e, req, who);
       return Response.redirect(new URL("/admin/dashboard", req.url).toString(), 302);
+    }
+
+    const curto = pathname.match(/^\/([A-Za-z0-9][A-Za-z0-9_-]{1,39})$/);
+    if (curto && req.method === "GET") {
+      const r = await handleShort(req, env.DB, curto[1], Date.now());
+      if (r) return r;
+      // Código que não existe (ou arquivado) cai na porta da frente do app, não num "ok" sem sentido: quem
+      // digitou o link errado vê alguma coisa sua.
+      return Response.redirect(`${new URL(req.url).origin}/login`, 302);
     }
 
     return new Response("ok");

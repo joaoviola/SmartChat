@@ -96,6 +96,27 @@ Without the token both are skipped and everything else works.
 - **Catching up old refusals** (comments marked `failed` before you had this, or any you want to tell again): set `status = 'queued'` and `fallback_at = -1` on them. `tellBacklog` posts the catch-up wording to each, one a minute at a random second, newest first, skipping anyone who has since got it. Any reply error other than a deleted comment pauses it for 24 hours (setting `backlog_replies_paused_until`) and sends a phone alert.
 - **Public replies have no published limit.** About 250 an hour has gone out with no errors. Keep it well under a burst.
 
+## Encurtador de links (`/admin/links`)
+
+`src/shortlinks.ts` (modelo, validação, redirecionamento), `src/admin_links.ts` (a página), tabelas
+`short_links` / `short_clicks` (`migrations/shortlinks.sql`), teste `test/shortlinks.test.ts`.
+
+Links curtos do dono no próprio domínio: `chat.joberv.online/promo`. O destino pode mudar depois de o cartão
+estar impresso; o código, não.
+
+- **Não é `src/links.ts`.** Lá o código é gerado por pessoa, para saber quem clicou no `{{SKOOL_LINK}}` de uma
+  DM (`/l/<code>`, tabelas `links` / `clicks`). Aqui o código é escolhido pelo dono e mora na raiz. Tabelas
+  separadas de propósito: juntar as duas encheria a lista de códigos automáticos.
+- **O redirecionamento é a última rota do roteador**, depois de tudo: só chega lá o endereço que nada mais
+  atendeu, e um código desconhecido vai para `/login`. Mesmo assim `RESERVED` em `shortlinks.ts` impede criar um
+  código com o nome de uma página do app. **Rota nova na raiz = palavra nova em `RESERVED`**; o teste
+  "has every first path segment of the router in RESERVED" lê `src/index.ts` e quebra se faltar.
+- **A rota da página vai antes de `consoleRoute` / `handleAdminPost`** no bloco `/admin` de `src/index.ts`, que
+  responde 404 a todo POST que não conhece. Pôr depois faz o formulário virar 404 sem dizer por quê.
+- O clique guarda país, cidade, domínio do referer, aparelho, navegador e sistema — nunca o User-Agent inteiro.
+  O robô de prévia do Instagram e do WhatsApp (`CRAWLER` em `links.ts`) redireciona mas não conta.
+- Arquivar para de redirecionar e mantém os cliques; apagar leva os cliques junto.
+
 ## Rules
 
 - Bots reply only within 24h of the lead's last message. Humans (you, from the Instagram app) have no limit.

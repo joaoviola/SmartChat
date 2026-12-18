@@ -65,10 +65,10 @@ export const STAGE_COLOR: Record<string, string> = {
 
 // --canvas = the page and the sidebar, --panel = what sits on it, --bg = the Inbox's own panes. --pri in light mode is
 // deep enough for white button text and for links on the canvas (5:1); --mut clears 4.5:1 on the canvas too.
-const DARK = `--bg:#000;--ink:#f5f5f5;--mut:#a8a8a8;--line:#2a2a2a;--hover:#161616;--sel:#1f1f1f;--soft:#262626;--field:#121212;--elev:#121212;
+export const DARK = `--bg:#000;--ink:#f5f5f5;--mut:#a8a8a8;--line:#2a2a2a;--hover:#161616;--sel:#1f1f1f;--soft:#262626;--field:#121212;--elev:#121212;
 --canvas:#0a0a0a;--panel:#141414;--navon:#2c2c2c;--navhov:#1c1c1c;--up:#4ac26b;--down:#ff6b6b;--series2:#8c8c8c;
 --btn2:#363636;--track:#363636;--out:#4a5df9;--pri:#3b9eff;--link:#e0f1ff;--red:#ff3040;--green:#5fd068;--amber:#f5b041;color-scheme:dark`;
-const LIGHT = `--bg:#fff;--ink:#1f1f1f;--mut:#6b6b6b;--line:#d9d9d9;--hover:#f7f7f7;--sel:#efefef;--soft:#efefef;--field:#fafafa;--elev:#fff;
+export const LIGHT = `--bg:#fff;--ink:#1f1f1f;--mut:#6b6b6b;--line:#d9d9d9;--hover:#f7f7f7;--sel:#efefef;--soft:#efefef;--field:#fafafa;--elev:#fff;
 --canvas:#f5f5f5;--panel:#fff;--navon:#dcdcdc;--navhov:#e9e9e9;--up:#1a7f37;--down:#c62828;--series2:#7a7a7a;
 --btn2:#efefef;--track:#d9d9d9;--out:#4a5df9;--pri:#0064e0;--link:#00376b;--red:#d93848;--green:#2fb85a;--amber:#b87400;color-scheme:light`;
 

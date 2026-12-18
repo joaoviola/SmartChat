@@ -10,7 +10,7 @@ import { ORIGIN as BASE_URL } from "./brand";
 export { BASE_URL };
 
 // Instagram's link-preview crawler fetches every link the moment it's sent; that isn't the lead opening it.
-const CRAWLER = /facebookexternalhit|facebookcatalog|meta-externalagent|instagram.*bot|bot\b|crawler|spider|preview/i;
+export const CRAWLER = /facebookexternalhit|facebookcatalog|meta-externalagent|instagram.*bot|bot\b|crawler|spider|preview/i;
 
 function newCode(): string {
   const abc = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";

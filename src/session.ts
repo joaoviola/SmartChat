@@ -6,7 +6,7 @@ import { IG_HANDLE } from "./brand";
 import * as db from "./db";
 import { graph, hmacHex } from "./meta";
 import type { Env } from "./setter";
-import { DEFAULT_BRAND, faviconFor, LOGO, logoMark } from "./theme";
+import { DARK, DEFAULT_BRAND, faviconFor, LIGHT, LOGO, logoMark } from "./theme";
 
 const COOKIE = "dms_session";
 const TTL_S = 90 * 24 * 60 * 60;
@@ -55,27 +55,31 @@ export function loginPage(error: string | null = null, req: Request | null = nul
 <button>Entrar</button>
 <p class="hint">O Instagram nunca entrega a senha dele para um app. Para entrar com a sua conta, use o botão acima.</p></form>`;
   return new Response(
-    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)"><title>Entrar · ${brand.name}</title>${faviconFor(brand.logo)}
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme:dark)"><title>Entrar · ${brand.name}</title>${faviconFor(brand.logo)}
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* Celular primeiro: uma coluna, o cartão de entrada no topo, porque entrar é o que a pessoa veio fazer.
-   A partir de 900px vira lado a lado, com o argumento de venda à esquerda (order). */
-:root{--bg:#fff;--ink:#0a0a0a;--mut:#737373;--line:#e6e6e6;--canvas:#fafafa;--soft:#f5f5f5;--brand:#0095f6;--ring:rgba(0,149,246,.18);--sh:0 1px 2px rgba(0,0,0,.04),0 18px 40px -24px rgba(0,0,0,.28)}
-@media (prefers-color-scheme:dark){:root{--bg:#121212;--ink:#f5f5f5;--mut:#a1a1a1;--line:#2a2a2a;--canvas:#000;--soft:#1c1c1c;--ring:rgba(0,149,246,.28);--sh:0 1px 2px rgba(0,0,0,.5),0 18px 40px -24px rgba(0,0,0,.9)}}
+   A partir de 900px vira lado a lado, com o argumento de venda à esquerda (order).
+   As tintas são as do console (LIGHT / DARK em theme.ts), e o data-theme é lido do localStorage pelo mesmo
+   caminho: quem deixou o console no claro não pode levar uma tela preta na entrada. */
+:root{${LIGHT};--ring:rgba(0,100,224,.2);--sh:0 1px 2px rgba(0,0,0,.04),0 18px 40px -26px rgba(0,0,0,.3)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){${DARK};--ring:rgba(59,158,255,.3);--sh:0 1px 2px rgba(0,0,0,.5),0 18px 40px -26px rgba(0,0,0,.9)}}
+:root[data-theme=dark]{${DARK};--ring:rgba(59,158,255,.3);--sh:0 1px 2px rgba(0,0,0,.5),0 18px 40px -26px rgba(0,0,0,.9)}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:flex;align-items:center;background:var(--canvas);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 .wrap{width:min(420px,100%);margin:auto;display:flex;flex-direction:column;gap:26px;padding:calc(28px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}
-main{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:30px 22px 26px;text-align:center;box-shadow:var(--sh)}
+main{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:30px 22px 26px;text-align:center;box-shadow:var(--sh)}
 .logo{width:62px;height:62px;margin:0 auto 16px;display:grid;place-items:center;border-radius:20px;background:var(--soft);font:34px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 h1{font-size:21px;line-height:27px;margin:0 0 6px;font-weight:650;letter-spacing:-.02em}
 main>p{color:var(--mut);font-size:14px;line-height:20px;margin:0 0 22px}
-a.btn,.pw button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border:0;border-radius:13px;background:var(--brand);color:#fff;font:650 15px/1 inherit;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
-a.btn:hover,.pw button:hover{background:#0b84e0}
+a.btn,.pw button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border:0;border-radius:13px;background:var(--pri);color:#fff;font:650 15px/1 inherit;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:background .15s,transform .08s}
+a.btn:hover,.pw button:hover{filter:brightness(1.12)}
 a.btn:active,.pw button:active{transform:scale(.985)}
-.err{color:#ed4956;font-size:14px;line-height:20px;margin:0 0 18px}
+.err{color:var(--red);font-size:14px;line-height:20px;margin:0 0 18px}
 .pw{display:grid;gap:10px}
-.pw input{height:48px;border:1px solid var(--line);border-radius:13px;background:var(--soft);color:var(--ink);padding:0 14px;font:15px/1 inherit;transition:border-color .15s,box-shadow .15s}
+.pw input{height:48px;border:1px solid var(--line);border-radius:13px;background:var(--field);color:var(--ink);padding:0 14px;font:15px/1 inherit;transition:border-color .15s,box-shadow .15s}
 .pw input::placeholder{color:var(--mut)}
-.pw input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--ring)}
+.pw input:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px var(--ring)}
 .pw input[readonly]{color:var(--mut);background:transparent}
 .pw input[readonly]:focus{border-color:var(--line);box-shadow:none}
 .or{display:flex;align-items:center;gap:14px;color:var(--mut);font-size:11px;font-weight:650;letter-spacing:.08em;margin:18px 0}
@@ -88,10 +92,10 @@ a.btn:active,.pw button:active{transform:scale(.985)}
 .pitch li{display:flex;gap:12px;align-items:flex-start}
 .pitch li b{display:block;font-size:14px;line-height:20px;font-weight:600}
 .pitch li span{display:block;color:var(--mut);font-size:13px;line-height:19px;margin-top:2px}
-.tick{flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;background:var(--soft);color:var(--brand);display:grid;place-items:center;font-size:12px;font-weight:700}
+.tick{flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;background:var(--soft);color:var(--pri);display:grid;place-items:center;font-size:12px;font-weight:700}
 .by{color:var(--mut);font-size:12px;line-height:17px;margin:4px 0 0}
 .by a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line)}
-.by a:hover{border-color:var(--brand)}
+.by a:hover{border-color:var(--pri)}
 @media (min-width:900px){
   .wrap{width:min(1000px,100%);display:grid;grid-template-columns:1fr 390px;gap:80px;align-items:center;padding:56px 40px}
   main{order:2;padding:36px 32px 30px}
